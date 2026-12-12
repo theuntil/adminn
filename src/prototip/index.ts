@@ -1,0 +1,64 @@
+"use client";
+/**
+ * Prototip bileşen kaydı: <dc-import name="…"> adları → bileşenler.
+ * Varlık betikleri (bayraklar, QR, il haritası) tarayıcıda window'a yazar;
+ * bileşenlerden önce yüklenir. (yama 316: prototipin örnek servis kataloğu — hazır
+ * sağlayıcı ve model adları — ve koddaki il/ülke listeleri kaldırıldı: sağlayıcılar
+ * manifestlerden, il ve ülkeler veritabanından gelir.)
+ */
+import "./varlik/flags";
+import "./varlik/qr";
+import "./varlik/trmap";
+import { dcKaydet } from "./dc";
+import AdminAds from "./bilesen/AdminAds";
+import AdminContent from "./bilesen/AdminContent";
+import AdminGuard from "./bilesen/AdminGuard";
+import AdminInsights from "./bilesen/AdminInsights";
+import AdminLogin from "./bilesen/AdminLogin";
+import AdminNews from "./bilesen/AdminNews";
+import AdminNotify from "./bilesen/AdminNotify";
+import AdminPeople from "./bilesen/AdminPeople";
+import AdminServices from "./bilesen/AdminServices";
+import AdminSystem from "./bilesen/AdminSystem";
+import AgencyWizard from "./bilesen/AgencyWizard";
+import HaberAdmin from "./bilesen/HaberAdmin";
+import NewsComposer from "./bilesen/NewsComposer";
+import NewsInsight from "./bilesen/NewsInsight";
+import PushDialog from "./bilesen/PushDialog";
+import SourceWizard from "./bilesen/SourceWizard";
+import StaffInvite from "./bilesen/StaffInvite";
+import StaffOnboarding from "./bilesen/StaffOnboarding";
+/* yama 313: kişisel bildirim kutusu (zil, sayfa, yönetici tür ayarları) — elle yazılmış, tipli */
+import BildirimKutusu from "@/components/admin/bildirim/BildirimKutusu";
+import BildirimTurleri from "@/components/admin/bildirim/BildirimTurleri";
+import KutuZili from "@/components/admin/bildirim/KutuZili";
+/* yama 313: Servisler sayfası (az bilgili kartlar) ve Ayarlar/Bildirimler'e taşınan altyapı kartları */
+import AltyapiKartlari from "@/components/admin/servis/AltyapiKartlari";
+import ServislerSayfasi from "@/components/admin/servis/ServislerSayfasi";
+/* yama 314: Ayarlar › Dil — diller veritabanında (elle yazılmış, tipli) */
+import DilYonetimi from "@/components/admin/dil/DilYonetimi";
+/* yama 315: Kullanıcılar › Ekip — roller, izinler, davetler (tipli bileşen) */
+import EkipYonetimi from "@/components/admin/ekip/EkipYonetimi";
+/* yama 316: sağlayıcı kurulum dokümanı (ekle/düzenle ekranının sağ sütunu, sağlayıcı sayfasının Doküman sekmesi) */
+import SaglayiciDokuman from "@/components/admin/saglayici/SaglayiciDokuman";
+/* yama 316: sağlayıcı sayfasının sekmeleri (Genel, Bağlantı, Ayarlar, Doküman, Sağlık ve kota, Çalışma günlüğü, Değişiklik geçmişi) */
+import SaglayiciSekmeleri from "@/components/admin/saglayici/SaglayiciSekmeleri";
+import Tostlar from "@/components/admin/Tostlar";
+/* yama 317: ilk kurulum sihirbazı tipli bileşen (prototipin SiteSetup'ı yerine; kabuk aynı adla açar) */
+import KurulumSihirbazi from "@/components/admin/kurulum/KurulumSihirbazi";
+/* yama 317: konum sistemi — haber konumu seçici ve Ayarlar › Konumlar */
+import KonumSecici from "@/components/admin/konum/KonumSecici";
+/* yama 317i (30s): e-posta tek kaynak (kendi posta sunucumuz, Stalwart) — Ayarlar › E-posta parçaları tipli.
+   yama 317j (30t): Mail sayfası prototipin tasarımıyla (şablon üretilir, ekran verisi tipli: MailSayfasi) */
+import MailSayfasi from "@/components/admin/posta/MailSayfasi";
+import { EpostaBaglanti, EpostaDns, EpostaGenel } from "@/components/admin/posta/EpostaAyarlari";
+
+dcKaydet({
+  AdminAds, AdminContent, AdminGuard, AdminInsights, AdminLogin, AdminMail: MailSayfasi, AdminNews, AdminNotify,
+  AdminPeople, AdminServices, AdminSystem, AgencyWizard, HaberAdmin, NewsComposer, NewsInsight,
+  PushDialog, SiteSetup: KurulumSihirbazi, SourceWizard, StaffInvite, StaffOnboarding,
+  BildirimKutusu, BildirimTurleri, KutuZili, AltyapiKartlari, ServislerSayfasi, DilYonetimi, EkipYonetimi, SaglayiciDokuman, SaglayiciSekmeleri,
+  Tostlar, KonumSecici, EpostaBaglanti, EpostaGenel, EpostaDns,
+});
+
+export { HaberAdmin };

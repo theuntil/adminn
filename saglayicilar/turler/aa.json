@@ -1,0 +1,150 @@
+{
+  "tip": "aa",
+  "surum": 1,
+  "hizmet": "haber",
+  "baslik": "AA — Anadolu Ajansı",
+  "aciklama": "Abone Haber API (api.aa.com.tr). Arama ve indirme aynı sunucudan yapılır; istekler arası en az 500 ms. Fotoğraflar abonelikteki boyutla indirilip kendi depomuza yazılır, AA bağlantısı okura verilmez.",
+  "ayarlar": [
+    {
+      "ad": "dil",
+      "etiket": "Dil",
+      "tur": "kodlar",
+      "ontanim": "1",
+      "ipucu": "1 Türkçe · 2 İngilizce · 3 Arapça · 5 Rusça",
+      "grup": "Filtre"
+    },
+    {
+      "ad": "kategoriler",
+      "etiket": "Kategoriler",
+      "tur": "kodlar",
+      "ipucu": "1 Genel · 2 Spor · 3 Ekonomi · 4 Sağlık · 5 Bilim-Teknoloji · 6 Politika · 7 Kültür-Sanat · boş = hepsi",
+      "grup": "Filtre"
+    },
+    {
+      "ad": "oncelikler",
+      "etiket": "Öncelikler",
+      "tur": "kodlar",
+      "ipucu": "Virgülle ayrılmış sayılar; boş = hepsi (1 Flaş · 4 Rutin)",
+      "grup": "Filtre"
+    },
+    {
+      "ad": "paketler",
+      "etiket": "Paketler",
+      "tur": "kodlar",
+      "ipucu": "Virgülle ayrılmış sayılar; boş = hepsi",
+      "grup": "Filtre"
+    },
+    {
+      "ad": "son_dakika_oncelikleri",
+      "etiket": "Son dakika sayılan öncelikler",
+      "tur": "kodlar",
+      "ontanim": "1",
+      "ipucu": "Bu önceliklerdeki haber son dakika olur ve bildirim gider",
+      "grup": "Yayın"
+    },
+    {
+      "ad": "aralik_sn",
+      "etiket": "Yoklama aralığı (sn)",
+      "tur": "sayi",
+      "ontanim": 60,
+      "alt": 30,
+      "ust": 3600,
+      "grup": "Çekim"
+    },
+    {
+      "ad": "ilk_pencere_dk",
+      "etiket": "İlk turda geriye bakış (dk)",
+      "tur": "sayi",
+      "ontanim": 60,
+      "alt": 5,
+      "ust": 1440,
+      "grup": "Çekim"
+    },
+    {
+      "ad": "fotograf",
+      "etiket": "Fotoğrafları al",
+      "tur": "anahtar",
+      "ontanim": true,
+      "ipucu": "Fotoğraf indirmeleri AA kotasından düşer",
+      "grup": "Görsel"
+    },
+    {
+      "ad": "foto_boyutu",
+      "etiket": "Fotoğraf boyutu",
+      "tur": "secim",
+      "ontanim": "otomatik",
+      "secenekler": [
+        {
+          "deger": "otomatik",
+          "etiket": "Otomatik (abonelikte print varsa print)"
+        },
+        {
+          "deger": "print",
+          "etiket": "print (yüksek çözünürlük)"
+        },
+        {
+          "deger": "web",
+          "etiket": "web"
+        }
+      ],
+      "grup": "Görsel"
+    },
+    {
+      "ad": "video",
+      "etiket": "Videoları al",
+      "tur": "anahtar",
+      "ontanim": false,
+      "grup": "Video"
+    },
+    {
+      "ad": "yayinla",
+      "etiket": "Doğrudan yayınla",
+      "tur": "anahtar",
+      "ontanim": true,
+      "ipucu": "Kapalıysa haberler onay kuyruğuna düşer",
+      "grup": "Yayın"
+    },
+    {
+      "ad": "taslak",
+      "etiket": "Taslak olarak al",
+      "tur": "anahtar",
+      "ontanim": false,
+      "ipucu": "Açıksa yeni haberler taslak gelir: onay kuyruğuna düşmez, yayınlanmaz",
+      "grup": "Yayın"
+    }
+  ],
+  "sirlar": [
+    {
+      "ad": "kullanici",
+      "etiket": "API kullanıcı adı"
+    },
+    {
+      "ad": "parola",
+      "etiket": "API parolası"
+    }
+  ],
+  "temel": [
+    "yayinla",
+    "fotograf",
+    "kategoriler"
+  ],
+  "sina": {
+    "adimlar": [
+      "Abone girişi",
+      "Örnek haber araması"
+    ],
+    "zaman_asimi_sn": 30
+  },
+  "kartlar": [
+    {
+      "anahtar": "aa",
+      "sira": 10,
+      "ad": "Anadolu Ajansı",
+      "kisa": "Abone API · fotoğraf, video",
+      "renk": "#D3122B",
+      "harf": "AA",
+      "sistemId": "aa",
+      "logo": "/assets/logos/aa.png"
+    }
+  ]
+}

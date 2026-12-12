@@ -1,0 +1,86 @@
+{
+  "tip": "anthropic",
+  "surum": 1,
+  "hizmet": "ai",
+  "baslik": "Anthropic Claude",
+  "aciklama": "Haber analizi ve çeviri. Claude 5.x modellerinde düşünme düzeyi seçilir; sıcaklık gönderilmez. Anahtar yalnız api.anthropic.com'a gider.",
+  "veriler": [
+    "Analiz",
+    "Çeviri"
+  ],
+  "ayarlar": [
+    {
+      "ad": "model_analiz",
+      "etiket": "Analiz modeli",
+      "tur": "model",
+      "ipucu": "Sınamadan sonra hesabındaki modeller listelenir",
+      "grup": "Model"
+    },
+    {
+      "ad": "model_ceviri",
+      "etiket": "Çeviri modeli",
+      "tur": "model",
+      "ipucu": "Boş: analiz modeli. Sınamadan sonra hesabındaki modeller listelenir",
+      "grup": "Model"
+    },
+    {
+      "ad": "effort",
+      "etiket": "Düşünme düzeyi",
+      "tur": "secim",
+      "ontanim": "low",
+      "ipucu": "Düşünme çıktı olarak ücretlenir; haber için düşük yeterli",
+      "secenekler": [
+        {
+          "deger": "low",
+          "etiket": "Düşük (hızlı, ucuz)"
+        },
+        {
+          "deger": "medium",
+          "etiket": "Orta"
+        },
+        {
+          "deger": "high",
+          "etiket": "Yüksek"
+        }
+      ],
+      "grup": "Model"
+    }
+  ],
+  "sirlar": [
+    {
+      "ad": "api_anahtari",
+      "etiket": "API anahtarı",
+      "yerTutucu": "sk-ant-…",
+      "bicim": "^sk-ant-[A-Za-z0-9_-]{20,250}$",
+      "bicimIletisi": "Anthropic anahtarı sk-ant- ile başlar"
+    }
+  ],
+  "temel": [
+    "model_analiz",
+    "effort"
+  ],
+  "sina": {
+    "adimlar": [
+      "Anahtarı doğrula",
+      "Hesabın modellerini oku",
+      "Örnek istek"
+    ],
+    "zaman_asimi_sn": 30
+  },
+  "kartlar": [
+    {
+      "anahtar": "anthropic",
+      "sira": 90,
+      "ad": "Anthropic Claude",
+      "kisa": "Claude modelleri",
+      "renk": "#C8693F",
+      "harf": "C",
+      "sistemId": "anthropic",
+      "logo": "/assets/logos/claude.webp"
+    }
+  ],
+  "ortak_ontanim": {
+    "zaman_asimi_sn": 60,
+    "yeniden_deneme": 1
+  }
+}

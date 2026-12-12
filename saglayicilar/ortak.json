@@ -1,0 +1,80 @@
+{
+  "aciklama": "Türler arası ortak ayar şablonları (Faz 6 · denetim 6.4.1). uret.mjs bunları hizmete göre manifestlere ekler; manifestte aynı adlı alan varsa manifestinki geçerli. Bir türde istenmeyen alan manifestin 'ortak_disi' listesine, farklı öntanım 'ortak_ontanim' nesnesine yazılır. Burada olan her alan işçide ya da veritabanında gerçekten uygulanır.",
+  "sablonlar": {
+    "calisma": {
+      "hizmetler": ["haber", "piyasa", "ai"],
+      "ayarlar": [
+        { "ad": "zaman_asimi_sn", "etiket": "Yanıt bekleme süresi (sn)", "tur": "sayi", "ontanim": 20, "alt": 5, "ust": 300, "grup": "Çalışma",
+          "ipucu": "Sağlayıcı bu sürede yanıt vermezse istek kesilir ve hata sayılır." },
+        { "ad": "yeniden_deneme", "etiket": "Geçici hatada yeniden deneme", "tur": "sayi", "ontanim": 2, "alt": 0, "ust": 5, "grup": "Çalışma",
+          "ipucu": "Zaman aşımı, 5xx ya da 429 gibi geçici hatada aynı istek kaç kez daha denensin. Beklemeler 2, 4, 8 sn." }
+      ]
+    },
+    "yedek": {
+      "hizmetler": ["piyasa", "ai", "mail"],
+      "ayarlar": [
+        { "ad": "birincile_don", "etiket": "Birincil düzelince ona dön", "tur": "anahtar", "ontanim": true, "grup": "Çalışma",
+          "ipucu": "Kapalıysa yedeğe geçildikten sonra, yedek hata verene dek onunla devam edilir." }
+      ]
+    },
+    "kota": {
+      "hizmetler": ["haber", "piyasa", "ai", "mail"],
+      "ayarlar": [
+        { "ad": "gunluk_istek_tavani", "etiket": "Günlük istek tavanı", "tur": "sayi", "ontanim": 0, "alt": 0, "ust": 1000000, "grup": "Kota",
+          "ipucu": "0 = sınırsız. Tavan dolunca istek gönderilmez, sağlayıcı kota hatası gösterir; gece yarısı (Türkiye saati) yeniden başlar." }
+      ]
+    },
+    "uyari": {
+      "hizmetler": ["haber", "piyasa", "ai", "mail", "guvenlik", "altyapi", "icerik"],
+      "ayarlar": [
+        { "ad": "hata_esigi", "etiket": "Kaç ardışık hatada bildirilsin", "tur": "sayi", "ontanim": 3, "alt": 0, "ust": 100, "grup": "Uyarı",
+          "ipucu": "0 = bildirme. Bildirim, ayar yönetme izni olanların bildirim kutusuna düşer." },
+        { "ad": "uyari_kanali", "etiket": "Bildirim kanalı", "tur": "secim", "ontanim": "panel_eposta", "grup": "Uyarı",
+          "secenekler": [
+            { "deger": "panel", "etiket": "Yalnız bildirim kutusu" },
+            { "deger": "panel_eposta", "etiket": "Bildirim kutusu ve e-posta" }
+          ] }
+      ]
+    },
+    "haber": {
+      "hizmetler": ["haber"],
+      "ayarlar": [
+        { "ad": "en_fazla", "etiket": "Turda en fazla haber", "tur": "sayi", "ontanim": 50, "alt": 1, "ust": 200, "grup": "Çekim",
+          "ipucu": "Tek turda alınacak en çok haber (en yeniler önce)." },
+        { "ad": "ilk_pencere_dk", "etiket": "İlk turda geriye bakış (dk)", "tur": "sayi", "ontanim": 60, "alt": 5, "ust": 1440, "grup": "Çekim",
+          "ipucu": "Kaynak ilk kez çalışırken bundan eski haberler alınmaz." },
+        { "ad": "dahil_kelimeler", "etiket": "Yalnız bu kelimeleri içerenler", "tur": "liste", "grup": "Filtre",
+          "ipucu": "Virgülle ayırın; boşsa hepsi alınır. Başlıkta ve metinde aranır (büyük-küçük harf fark etmez)." },
+        { "ad": "haric_kelimeler", "etiket": "Bu kelimeleri içerenleri alma", "tur": "liste", "grup": "Filtre",
+          "ipucu": "Virgülle ayırın. Başlıkta ve metinde aranır." },
+        { "ad": "tekrar_esigi", "etiket": "Benzer haber eşiği (%)", "tur": "sayi", "ontanim": 85, "alt": 0, "ust": 100, "grup": "Filtre",
+          "ipucu": "Son 48 saatte başlığı bu oranda benzeyen yeni haber alınmaz. 0 = kapalı." },
+        { "ad": "fotograf", "etiket": "Fotoğrafları al", "tur": "anahtar", "ontanim": true, "grup": "Görsel" },
+        { "ad": "cikti_bicimi", "etiket": "Görsel biçimi", "tur": "secim", "ontanim": "genel", "grup": "Görsel",
+          "secenekler": [
+            { "deger": "genel", "etiket": "Genel ayar" }, { "deger": "avif", "etiket": "AVIF" },
+            { "deger": "webp", "etiket": "WebP" }, { "deger": "jpeg", "etiket": "JPEG" }
+          ] },
+        { "ad": "en_buyuk_kenar_px", "etiket": "En büyük kenar (px)", "tur": "sayi", "ontanim": 0, "alt": 0, "ust": 6000, "grup": "Görsel",
+          "ipucu": "0 = genel ayar. Daha büyük görsel bu boyuta küçültülür." },
+        { "ad": "kalite", "etiket": "Sıkıştırma kalitesi", "tur": "sayi", "ontanim": 0, "alt": 0, "ust": 100, "grup": "Görsel",
+          "ipucu": "0 = genel ayar. Önerilen 75–85." },
+        { "ad": "telif_alt_metin", "etiket": "Telif satırını alt metne ekle", "tur": "anahtar", "ontanim": true, "grup": "Görsel",
+          "ipucu": "Görselin alt metnine kaynağın adı (\"Foto: …\") eklenir." },
+        { "ad": "video", "etiket": "Videoları al", "tur": "anahtar", "ontanim": false, "grup": "Video",
+          "ipucu": "Kota ve disk etkisi nedeniyle kapalı başlar." },
+        { "ad": "video_cozunurluk", "etiket": "En yüksek çözünürlük", "tur": "secim", "ontanim": "genel", "grup": "Video",
+          "secenekler": [
+            { "deger": "genel", "etiket": "Genel ayar" }, { "deger": "360", "etiket": "360p" }, { "deger": "480", "etiket": "480p" },
+            { "deger": "720", "etiket": "720p" }, { "deger": "1080", "etiket": "1080p" }
+          ] },
+        { "ad": "video_en_uzun_dk", "etiket": "En uzun video (dk)", "tur": "sayi", "ontanim": 0, "alt": 0, "ust": 240, "grup": "Video",
+          "ipucu": "0 = genel ayar. Daha uzun video alınmaz." },
+        { "ad": "video_en_buyuk_mb", "etiket": "En büyük video dosyası (MB)", "tur": "sayi", "ontanim": 0, "alt": 0, "ust": 4096, "grup": "Video",
+          "ipucu": "0 = genel ayar. Daha büyük dosya indirilmez." },
+        { "ad": "taslak_saklama_gun", "etiket": "Yayınlanmayanları arşivle (gün)", "tur": "sayi", "ontanim": 0, "alt": 0, "ust": 3650, "grup": "Saklama",
+          "ipucu": "0 = süresiz. Bu kaynaktan gelip bu süre içinde yayınlanmayan taslak ve onay bekleyen haberler arşive alınır; hiçbir haber silinmez." }
+      ]
+    }
+  }
+}

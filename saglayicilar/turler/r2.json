@@ -1,0 +1,91 @@
+{
+  "tip": "r2",
+  "surum": 1,
+  "hizmet": "altyapi",
+  "baslik": "Depolama (Cloudflare R2)",
+  "aciklama": "Görsel, video ve eklerin durduğu kova. Cloudflare › R2: hesap kimliği (Account ID) sağ sütunda; Manage R2 API Tokens › Create API token (Object Read & Write, yalnız bu kova) erişim anahtarını ve gizli anahtarı verir. Genel adres okurun gördüğü CDN adresidir (kovaya bağlı özel alan adı). Anahtarlar tarayıcıda şifrelenir, yalnız bot çözer.",
+  "ayarlar": [
+    {
+      "ad": "hesap",
+      "etiket": "Hesap kimliği (Account ID)",
+      "tur": "metin",
+      "baglanti": true,
+      "yerTutucu": "32 karakter",
+      "ipucu": "Cloudflare › R2 › sağ sütun. Boş bırakılırsa uç adres girilir",
+      "grup": "Bağlantı"
+    },
+    {
+      "ad": "kova",
+      "etiket": "Kova adı",
+      "tur": "metin",
+      "baglanti": true,
+      "zorunlu": true,
+      "yerTutucu": "haber-medya",
+      "grup": "Bağlantı"
+    },
+    {
+      "ad": "genel_adres",
+      "etiket": "Genel adres (CDN)",
+      "tur": "url",
+      "baglanti": true,
+      "zorunlu": true,
+      "yerTutucu": "https://medya.alanadiniz.com",
+      "ipucu": "Okurun gördüğü adres: kovaya bağlı özel alan adı",
+      "grup": "Bağlantı"
+    },
+    {
+      "ad": "adres",
+      "etiket": "Uç adres (isteğe bağlı)",
+      "tur": "url",
+      "baglanti": true,
+      "yerTutucu": "https://<hesap>.r2.cloudflarestorage.com",
+      "ipucu": "Boş: hesap kimliğinden. Başka bir S3 uyumlu depolama için",
+      "grup": "Bağlantı"
+    },
+    {
+      "ad": "bolge",
+      "etiket": "Bölge",
+      "tur": "metin",
+      "baglanti": true,
+      "yerTutucu": "auto",
+      "ipucu": "R2'de auto kalır; başka bir S3 uyumlu depolamada sağlayıcının bölge kodu",
+      "grup": "Bağlantı"
+    }
+  ],
+  "sirlar": [
+    {
+      "ad": "erisim_anahtari",
+      "etiket": "Erişim anahtarı (Access Key ID)",
+      "yerTutucu": "32 karakter",
+      "bicim": "^[A-Za-z0-9]{16,128}$",
+      "bicimIletisi": "Yalnız harf ve rakam; boşluk yok"
+    },
+    {
+      "ad": "gizli_anahtar",
+      "etiket": "Gizli anahtar (Secret Access Key)",
+      "yerTutucu": "64 karakter",
+      "bicim": "^[A-Za-z0-9/+=_-]{20,256}$",
+      "bicimIletisi": "Boşluk olmadan yapıştırın"
+    }
+  ],
+  "sina": {
+    "adimlar": [
+      "Kovaya bağlan",
+      "Yazma ve silme izni",
+      "Genel adresi denetle"
+    ],
+    "zaman_asimi_sn": 30
+  },
+  "kartlar": [
+    {
+      "anahtar": "r2",
+      "sira": 360,
+      "ad": "Cloudflare R2",
+      "kisa": "Görsel, video ve ekler · CDN",
+      "renk": "#F38020",
+      "harf": "R2",
+      "sistemId": "r2",
+      "logo": "/assets/logos/cf.png"
+    }
+  ]
+}

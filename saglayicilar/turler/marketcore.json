@@ -1,0 +1,56 @@
+{
+  "tip": "marketcore",
+  "surum": 1,
+  "hizmet": "piyasa",
+  "baslik": "MarketCore",
+  "aciklama": "Kendi sunucunuzdaki MarketCore. Gizli anahtar (mk_live_…) yalnız işçide kullanılır; anahtarın quotes ve candles yetkisi olmalı.",
+  "veriler": [
+    "Döviz",
+    "Maden",
+    "Kripto",
+    "Seri"
+  ],
+  "ayarlar": [
+    {
+      "ad": "adres",
+      "etiket": "API adresi",
+      "tur": "url",
+      "yerTutucu": "https://api.alanadiniz.com",
+      "grup": "Bağlantı"
+    }
+  ],
+  "sirlar": [
+    {
+      "ad": "api_anahtari",
+      "etiket": "Gizli anahtar",
+      "yerTutucu": "mk_live_…",
+      "bicim": "^mk_(live|test)_[A-Za-z0-9_-]{8,}$",
+      "bicimIletisi": "Gizli anahtar mk_live_ ile başlamalı (mk_pub_ tarayıcı anahtarıdır, burada çalışmaz)"
+    }
+  ],
+  "adresli": true,
+  "sina": {
+    "adimlar": [
+      "Sunucuya bağlan",
+      "Anahtarı doğrula",
+      "Örnek veri oku"
+    ],
+    "zaman_asimi_sn": 30
+  },
+  "kartlar": [
+    {
+      "anahtar": "marketcore",
+      "sira": 50,
+      "ad": "MarketCore",
+      "kisa": "Kendi sunucunuz",
+      "renk": "#4E54FF",
+      "harf": "MC",
+      "sistemId": "marketcore",
+      "logo": "/assets/logos/markets.webp"
+    }
+  ],
+  "ortak_ontanim": {
+    "zaman_asimi_sn": 15,
+    "yeniden_deneme": 1
+  }
+}

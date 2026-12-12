@@ -1,0 +1,262 @@
+// @ts-nocheck
+/* eslint-disable */
+/* Kaynak: AdminInsights.dc.html (prototip mantığı). Gerçek veriye uyarlanan yerler
+   "GERÇEK:" yorumuyla işaretli. Çıktı alanları (renderVals) prototiple aynı. */
+"use client";
+import React from "react";
+import { DCLogic, kapsam } from "../dc";
+import AdminInsightsSablon from "../sablon/AdminInsights";
+import { basHarf, hataMetni, renkSec, sayiKisa } from "../veri/canli";
+import { gunEkle, istanbulGun } from "../veri/alan/pano";
+
+/* ── GERÇEK: biçim yardımcıları ── */
+const AY = ['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
+const fmGun = x => { if(!x) return '—'; const d=new Date(x+'T12:00:00'); return d.getDate()+' '+AY[d.getMonth()]+' '+d.getFullYear(); };
+const virgul = (x, n=1) => Number(x).toFixed(n).replace('.', ',');
+const sureMetni = sn => (sn==null||!isFinite(sn)) ? '—' : (sn>=60 ? Math.floor(sn/60)+' dk '+Math.round(sn%60)+' sn' : Math.round(sn)+' sn');
+const ULKE = (() => { try { return new Intl.DisplayNames(['tr'], { type: 'region' }); } catch(e) { return null; } })();
+const ulkeAdi = k => { if(!k) return 'Bilinmiyor'; try { return (ULKE&&ULKE.of(k))||k; } catch(e) { return k; } };
+const YESIL = { bg:'#E2F6D5', fg:'#163300' }, KIRMIZI = { bg:'#FBE6E7', fg:'#A11F26' }, NOTR = { bg:'#EDF0EA', fg:'#454745' };
+/** Yüzde değişim pili: artış iyi (yeşil) ya da kötü (ters) */
+function degisim(a, b, ters=false, son=''){ if(a==null||b==null||!(Number(b)>0)) return {delta:'—',...NOTR}; const p=(Number(a)-Number(b))/Number(b)*100; const yukari=p>=0; return {delta:(yukari?'↑ ':'↓ ')+virgul(Math.abs(p))+'%'+son, ...((yukari!==ters)?YESIL:KIRMIZI)}; }
+
+export default class AdminInsights extends DCLogic {
+  /* GERÇEK: canlı sayaç sunucudan (admin_pano_canli / yazar_pano_bugun), zamanlayıcıyla uydurulmaz */
+  state = { range: 30, hover: null, live: 0, prev: 0, hist: [], ist: {}, il: {} };
+  componentDidMount(){ this.bitti=false; this.canliKur(); clearInterval(this.t); this.t = setInterval(()=>this.canliYenile(), 15000); this.istatistikGuncelle();
+    if(this.props.api&&this.props.api.eylem) this.props.api.eylem('istatistikRaporu',()=>this.raporIndir()); }
+  componentDidUpdate(pp, ps){ this.canliKur();
+    if(this.props.view==='stats' && (pp.view!=='stats' || ps.range!==this.state.range || ps.cFrom2!==this.state.cFrom2 || ps.cTo2!==this.state.cTo2)) this.istatistikGuncelle(); }
+  componentWillUnmount(){ this.bitti=true; clearInterval(this.t); clearTimeout(this.tekrar); clearTimeout(this.ilTekrar); if(this.props.api&&this.props.api.eylem) this.props.api.eylem('istatistikRaporu',null); }
+  /* GERÇEK: "Raporu indir" seçili aralığın CSV raporunu indirir. Sunum modu açık olsa bile HAM sayılar
+     (belge: sunum modu yalnız gösterimde, dışa aktarmaya yansımaz). */
+  raporIndir=async()=>{ const api=this.props.api, {bas,bit}=this.aralik();
+    let v; try{ v=await api.rpc('admin_panel_istatistik',{p_bas:bas,p_bit:bit,p_ham:true}); }catch(e){ return api.toast('error','Rapor hazırlanamadı',hataMetni(e)); }
+    if(!v||v.hazirlaniyor) return api.toast('info','Rapor hazırlanıyor','Bu aralık hesaplanıyor; birkaç saniye sonra yeniden dene.');
+    const M=window.TR_MAP, ilAd=p=>((M&&M.cities||[]).find(c=>c.p===Number(p))||{}).n||String(p);
+    const q=x=>{ const t=x==null?'':String(x); return /[;"\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t; };
+    const S=[]; const sat=(...a)=>S.push(a.map(q).join(';')); const bos=()=>S.push('');
+    const site=(this.props.db&&this.props.db.settings&&this.props.db.settings.siteName)||'';
+    sat(site+' istatistik raporu'); sat('Aralık',bas+' – '+bit); sat('Oluşturuldu',new Date().toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'})); bos();
+    const o=v.ozet||{}, on=v.onceki||{};
+    sat('Özet','Bu dönem','Önceki dönem'); sat('Sayfa görüntüleme',o.goruntulenme,on.goruntulenme); sat('Tekil okuyucu',o.ziyaretci,on.ziyaretci);
+    sat('Haber okuma',o.haber_okuma,''); sat('Ort. okuma süresi (sn)',o.ort_sure,on.ort_sure); sat('Hemen çıkma (%)',o.cikma,on.cikma); bos();
+    sat('Gün','Sayfa görüntüleme','Tekil okuyucu'); (v.gunluk||[]).forEach(g=>sat(g.gun,g.goruntulenme,g.ziyaretci)); bos();
+    const k=v.kaynak||{}; sat('Trafik kaynağı','Giriş'); [['Arama motorları','arama'],['Doğrudan','dogrudan'],['Sosyal medya','sosyal'],['Anlık bildirim','bildirim'],['Diğer','diger']].forEach(([a,b])=>sat(a,k[b]||0)); bos();
+    const c=v.cihaz||{}; sat('Cihaz','Görüntüleme'); sat('Mobil',c.mobil||0); sat('Masaüstü',c.masaustu||0); sat('Tablet',c.tablet||0); bos();
+    sat('Kategori','Okuma'); (v.kategori||[]).forEach(x=>sat(x.ad,x.okuma)); bos();
+    sat('Haber','Kategori','Yazar / kaynak','Okuma'); (v.haberler||[]).forEach(x=>sat(x.baslik,x.kategori,x.yazar,x.okuma)); bos();
+    sat('Yazar','Okuma'); (v.yazarlar||[]).forEach(x=>sat(x.ad,x.okuma)); bos();
+    sat('Plaka','İl','Görüntüleme','Tekil okuyucu'); (v.iller||[]).slice().sort((a,b)=>b.okuma-a.okuma).forEach(x=>sat(x.plaka,ilAd(x.plaka),x.okuma,x.ziyaretci)); bos();
+    sat('Ülke','Kod','Görüntüleme'); (v.ulkeler||[]).forEach(x=>sat(ulkeAdi(x.kod),x.kod,x.n));
+    try{ const blob=new Blob(['\ufeff'+S.join('\r\n')],{type:'text/csv;charset=utf-8'}), url=URL.createObjectURL(blob), a=document.createElement('a'), ad='istatistik-'+bas+'_'+bit+'.csv';
+      a.href=url; a.download=ad; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),4000); api.toast('success','Rapor indirildi',ad); }
+    catch(e){ api.toast('error','İndirilemedi','Tarayıcı indirmeye izin vermedi.'); } };
+  liveScaled(v){ return v; }
+
+  /* ── GERÇEK: canlı ziyaretçi ── */
+  canliKur(){ const c=this.props.db&&this.props.db.pano&&this.props.db.pano.canli; if(!c||c===this.__canli) return; this.__canli=c;
+    const seri=(c.seri||[]).map(Number), simdi=Number(c.simdi||0);
+    this.setState(s=>({prev:s.hist.length?s.live:simdi, live:simdi, hist:seri.length?seri:[simdi,simdi]})); }
+  canliYenile=async()=>{ const {api,view}=this.props; if(view!=='dashboard'||!api||!api.ben||!api.ben()) return;
+    try{ if(typeof document!=='undefined'&&document.hidden) return; }catch(e){}
+    const rol=api.ben().rol, py=(this.props.db&&this.props.db.pano&&this.props.db.pano.yetki)||null;
+    /* yama 315: istatistik izni yoksa canlı sayaç sorulmaz (uç zaten reddeder) */
+    if(!py||!py.ist) return;
+    try{
+      let c=null;
+      if(rol!=='author') c=await api.rpc('admin_pano_canli');
+      else{ if(Date.now()-(this.__ys||0)<60000) return; this.__ys=Date.now(); const v=await api.rpc('yazar_pano_bugun'); c=v&&v.canli; }
+      if(!c||this.bitti) return; const seri=(c.seri||[]).map(Number), simdi=Number(c.simdi||0);
+      this.setState(s=>({prev:s.live, live:simdi, hist:seri.length?seri:s.hist}));
+    }catch(e){ /* sessiz: bir sonraki turda yeniden denenir */ } };
+
+  /* ── GERÇEK: istatistik aralığı ve sunucu çağrısı ── */
+  aralik(){ const s=this.state, T=istanbulGun();
+    switch(s.range){
+      case 1: return {bas:T,bit:T};
+      case 'y': { const d=gunEkle(T,-1); return {bas:d,bit:d}; }
+      case 7: return {bas:gunEkle(T,-6),bit:T};
+      case 90: return {bas:gunEkle(T,-89),bit:T};
+      case 'm': return {bas:T.slice(0,8)+'01',bit:T};
+      case 'c': return {bas:s.cFrom2||T,bit:s.cTo2||T};
+      default: return {bas:gunEkle(T,-29),bit:T}; } }
+  aralikMetni(){ const s=this.state, {bas,bit}=this.aralik(), n=Math.round((new Date(bit)-new Date(bas))/864e5)+1;
+    if(s.range===1) return 'Bugün'; if(s.range==='y') return 'Dün'; if(s.range==='m') return 'Bu ay';
+    if(s.range==='c') return fmGun(bas)+' – '+fmGun(bit)+' arasında'; return 'Son '+n+' günde'; }
+  istatistikGuncelle(){ if(this.props.view!=='stats') return; const {bas,bit}=this.aralik(); this.istatistikGetir(bas,bit,0); }
+  istatistikGetir=async(bas,bit,deneme)=>{ const api=this.props.api, k=bas+'|'+bit, v0=this.state.ist[k];
+    if(!api||!api.rpc) return;
+    if(deneme===0&&v0&&!v0.hazirlaniyor&&!v0.hata&&Date.now()-v0.__t<120000) return;
+    clearTimeout(this.tekrar);
+    try{ const v=await api.rpc('admin_panel_istatistik',{p_bas:bas,p_bit:bit}); if(this.bitti) return;
+      this.setState(s=>({ist:{...s.ist,[k]:{...(v||{}),__t:Date.now()}}}));
+      if(v&&v.hazirlaniyor){ if(deneme===0) api.toast('info','İstatistikler hazırlanıyor','Bu aralık ilk kez hesaplanıyor; birkaç saniye içinde gelir.');
+        if(deneme<60) this.tekrar=setTimeout(()=>{ const a=this.aralik(); if(a.bas===bas&&a.bit===bit&&this.props.view==='stats') this.istatistikGetir(bas,bit,deneme+1); },3000); }
+    }catch(e){ if(this.bitti) return; this.setState(s=>({ist:{...s.ist,[k]:{hata:hataMetni(e),__t:Date.now()}}})); api.toast('error','İstatistikler alınamadı',hataMetni(e)); } };
+  ilAc=(c)=>{ this.setState({geoCity:c.n}); const {bas,bit}=this.aralik(); this.ilGetir(c.p,bas,bit,0); };
+  ilGetir=async(plaka,bas,bit,deneme)=>{ const api=this.props.api, k=plaka+'|'+bas+'|'+bit, v0=this.state.il[k];
+    if(deneme===0&&v0&&!v0.hazirlaniyor&&!v0.hata) return;
+    clearTimeout(this.ilTekrar);
+    try{ const v=await api.rpc('admin_il_istatistik',{p_plaka:plaka,p_bas:bas,p_bit:bit}); if(this.bitti) return;
+      this.setState(s=>({il:{...s.il,[k]:v||{}}}));
+      if(v&&v.hazirlaniyor&&deneme<60) this.ilTekrar=setTimeout(()=>{ if(this.state.geoCity) this.ilGetir(plaka,bas,bit,deneme+1); },3000);
+    }catch(e){ if(this.bitti) return; this.setState(s=>({il:{...s.il,[k]:{hata:hataMetni(e)}}})); api.toast('error','İl ayrıntısı alınamadı',hataMetni(e)); } };
+
+  roll(str){
+    const h=React.createElement, H=44;
+    const chars=String(str).split('');
+    return h('div',{style:{display:'flex',alignItems:'flex-end',fontFamily:"Wise,Inter,sans-serif",fontSize:H+'px',lineHeight:1,color:'#FFFFFF',height:H+'px',overflow:'hidden',fontVariantNumeric:'tabular-nums'}},
+      chars.map((c,i)=>{ const key='p'+(chars.length-i);
+        if(!/\d/.test(c)) return h('span',{key,style:{display:'inline-block',width:'.28em',textAlign:'center'}},c);
+        const d=+c;
+        return h('span',{key,style:{display:'inline-block',height:H+'px',overflow:'hidden',width:'.62em'}},
+          h('span',{style:{display:'flex',flexDirection:'column',transform:'translateY('+(-d*H)+'px)',transition:'transform .9s cubic-bezier(.2,1.25,.3,1) '+(i*40)+'ms',willChange:'transform'}},
+            [0,1,2,3,4,5,6,7,8,9].map(n=>h('span',{key:n,style:{height:H+'px',lineHeight:H+'px',textAlign:'center'}},n))));
+      }));
+  }
+  /* GERÇEK: il haritası okurun ilinden (page_views.il_kodu), ülkeler page_views.country */
+  geo(d,api){ const s=this.state, M=window.TR_MAP, nf=n=>Math.round(n).toLocaleString('tr-TR'), am=this.aralikMetni(), {bas,bit}=this.aralik();
+    const iller=new Map(((d&&d.iller)||[]).map(x=>[Number(x.plaka),x]));
+    const cities=(M?M.cities:[]).map(c=>({...c,v:Number((iller.get(c.p)||{}).okuma||0),z:Number((iller.get(c.p)||{}).ziyaretci||0)}));
+    const TR=cities.reduce((a,c)=>a+c.v,0); const sorted=cities.slice().sort((a,b)=>b.v-a.v||a.n.localeCompare(b.n,'tr')), mx=Math.max(1,sorted.length?sorted[0].v:0), rank={}; sorted.forEach((c,i)=>rank[c.n]=i+1);
+    const SC=['#DCEFD0','#B9E39B','#8FD45F','#4E9A22','#163300'], fill=v=>{ const t=Math.sqrt(v/mx); return SC[Math.min(4,Math.floor(t*5))]; }, RB=['#9FE870','#C9E9B4','#E2F6D5'];
+    const hv=s.geoHover&&cities.find(c=>c.n===s.geoHover), open=c=>()=>this.ilAc(c);
+    const konumlu=Number((d&&d.konumlu)||0), ulkeler=(d&&d.ulkeler)||[], ustT=ulkeler.reduce((a,x)=>a+Number(x.n),0), trN=Number((d&&d.tr)||0);
+    const CT=ulkeler.map(x=>[ulkeAdi(x.kod),String(x.kod||'').toLowerCase(),Number(x.n)]); if(konumlu>ustT) CT.push(['Diğer','',konumlu-ustT]);
+    const cmax=Math.max(1,...CT.map(x=>x[2]));
+    const cd=(()=>{ const c=s.geoCity&&cities.find(x=>x.n===s.geoCity); if(!c) return {open:false,kpis:[],topics:[],devices:[],news:[]};
+      const x=s.il[c.p+'|'+bas+'|'+bit], yuk=!x||!!x.hazirlaniyor, okuma=x&&!yuk?Number(x.okuma||0):c.v, z=x&&!yuk?Number(x.ziyaretci||0):c.z, sh=TR>0?okuma/TR:0;
+      const cih=(x&&x.cihaz)||{}, cT=Math.max(1,Number(cih.mobil_web||0)+Number(cih.uygulama||0)+Number(cih.masaustu||0)), pc=n=>Math.round(Number(n||0)/cT*100);
+      const hT=Math.max(1,Number((x&&x.haber_okuma)||0));
+      return {open:true,name:c.n,sub:am+' · Türkiye’de '+rank[c.n]+'. sırada',close:()=>this.setState({geoCity:null}),stop:e=>e.stopPropagation(),
+        kpis:[[nf(okuma),'Okunma','#163300','#9FE870'],[nf(z),'Tekil okuyucu','#F6F7F4','#0E0F0C'],['%'+virgul(sh*100,sh>0&&sh<.01?2:1),'Toplamdaki pay','#F6F7F4','#0E0F0C'],[yuk?'…':sureMetni(x.ort_sure),'Ort. okuma süresi','#F6F7F4','#0E0F0C']].map(([v,kk,bg,fg])=>({v,k:kk,bg,fg})),
+        topics:((x&&x.kategori)||[]).map(t=>({name:t.ad,p:Math.round(Number(t.okuma)/hT*100)+'%'})),
+        devices:[['Mobil web',pc(cih.mobil_web),'#163300'],['Uygulama',pc(cih.uygulama),'#9FE870'],['Masaüstü',pc(cih.masaustu),'#A0E1E1']].map(([label,p,cc])=>({label,p:p+'%',c:cc})),
+        news:((x&&x.haberler)||[]).map((n,i)=>({r:i+1,title:n.baslik,v:nf(n.okuma),open:()=>{ this.setState({geoCity:null}); api.go('newsDetail',n.id); }}))}; })();
+    const ilSayisi=cities.filter(c=>c.v>0).length;
+    return {ready:!!M,loading:!M,vb:M?M.vb:'0 0 10 10',
+      sub:!d?'Yükleniyor…':TR>0?am+' Türkiye’den '+nf(TR)+' okunma · '+ilSayisi+' il':'Bu aralıkta il bilgisi olan ziyaret yok (Cloudflare ziyaretçi konum başlıkları gerekir).',
+      legend:SC.map(c=>({c})),
+      paths:M?cities.map(c=>({d:c.d,fill:s.geoHover===c.n?'#FFC091':fill(c.v),open:open(c),enter:()=>{ if(this.state.geoHover!==c.n) this.setState({geoHover:c.n}); }})):[],
+      leave:()=>this.setState({geoHover:null}),tipO:hv?'1':'0',tipName:hv?hv.n:'',tipVal:hv?nf(hv.v)+' okunma · '+rank[hv.n]+'. sıra':'',
+      top:sorted.filter(c=>c.v>0).slice(0,6).map((c,i)=>({r:i+1,rb:RB[i]||'#fff',name:c.n,n:nf(c.v),p:'%'+virgul(c.v/TR*100),w:Math.max(4,Math.round(c.v/mx*100))+'%',open:open(c),cur:'pointer'})),
+      cSub:konumlu>0?am+' '+Number(d.ulke_sayisi||CT.length)+' ülkeden giriş · yurt dışı payı %'+virgul((konumlu-trN)/konumlu*100):(d?'Bu aralıkta ülke bilgisi olan ziyaret yok.':'Yükleniyor…'),
+      countries:CT.map(([name,code,n])=>{ const fl=code&&window.FLAG?window.FLAG(code):''; const p=konumlu>0?n/konumlu*100:0; return {name,code:code?code.toUpperCase():'+',flag:fl,hasFlag:!!fl,noFlag:!fl,n:nf(n),p:'%'+virgul(p),w:Math.max(2,Math.round(Math.sqrt(n/cmax)*100))+'%',open:()=>{},cur:'default'}; }),cd}; }
+  path(vals, W, H, max, pad=12){ const n=vals.length; const pts=vals.map((v,i)=>[ (i/(n-1))*W, H-pad-(v/max)*(H-pad*2) ]); const line='M'+pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' L'); return { line, area: line+` L${W},${H} L0,${H} Z`, pts }; }
+  fmt(n){ return Number(n||0).toLocaleString('tr-TR'); }
+  initials(n){ return basHarf(n); }
+  /* GERÇEK: küçük çizgi (kartlar) */
+  kucukCizgi(arr){ const a=arr.length>1?arr:[arr[0]||0,arr[0]||0]; const mx=Math.max(...a), mn=Math.min(...a)*.8; const pts=a.map((v,i)=>[(i/(a.length-1))*200,52-((v-mn)/(mx-mn||1))*44]); const line='M'+pts.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' L'); return {line,area:line+' L200 56 L0 56 Z'}; }
+  renderVals(){
+    const { db, api, view } = this.props; if(!db||!api) return {};
+    const ST=((db.mobile||{}).stores)||{}; const AP=[['ios','App Store','/assets/logos/appstore.webp'],['android','Google Play','/assets/logos/android.png']].filter(([id])=>ST[id]&&ST[id].connected); const appTotal=AP.reduce((t,[id])=>t+(ST[id].total||0),0);
+    const app={show:AP.length>0,total:appTotal.toLocaleString('tr-TR'),items:AP.map(([id,name,logo])=>({name,logo,n:(ST[id].total||0).toLocaleString('tr-TR'),rating:ST[id].rating})),go:()=>api.go('mobile')};
+    const s=this.state, I=api.icons, yon=!!(api.izin&&api.izin('haber.yayinla')), ist=!!(api.izin&&api.izin('istatistik.gor'));
+    const maint=db.settings.maintenance;
+    /* ── GERÇEK: gösterge paneli verisi (loader "pano") ── */
+    const P=db.pano||{}, oz=P.ozet||{}, G=P.gunluk||[], T=P.bugun||istanbulGun();
+    /* yama 315: veri gelene dek iskelet her bölümü gösterir; sonra izne göre */
+    const PY=P.yetki?{ist:!!P.yetki.ist,hab:!!P.yetki.hab,yrm:!!P.yetki.yrm}:{ist:true,hab:true,yrm:true};
+    const bugunO=Number((oz.bugun||{}).okuyucu||0), dunO=Number((oz.dun_ayni||{}).okuyucu||0), dg=dunO>0?(bugunO-dunO)/dunO*100:null;
+    const saat=(oz.saatlik||[]).map(x=>Number(x.okuyucu||0)), dv=saat.length>1?saat:[saat[0]||0,saat[0]||0], dmax=Math.max(1,...dv)*1.1, dp=this.path(dv,600,180,dmax);
+    /* GERÇEK: eksen sunucunun gün başından (gun_basi) şimdiye; etiketler Türkiye saatiyle */
+    const gb=oz.gun_basi?new Date(oz.gun_basi).getTime():NaN, gecen=Math.max(0,(saat.length-1)), etk=f=>{ if(!isFinite(gb)) return ''; return new Date(gb+f*gecen*3600e3).toLocaleTimeString('tr-TR',{timeZone:'Europe/Istanbul',hour:'2-digit',minute:'2-digit'}); };
+    const gunDeg=g=>{ const r=G.find(x=>x.gun===g); return r?Number(r.okuma||0):0; };
+    const topla=(a,b)=>{ let t=0; for(let g=a; g<=b; g=gunEkle(g,1)) t+=gunDeg(g); return t; };
+    const dunGun=gunEkle(T,-1), dun=gunDeg(dunGun), oncekiGun=gunDeg(gunEkle(T,-2));
+    const haftaGun=(()=>{ const d=new Date(T+'T12:00:00Z').getUTCDay(); return (d+6)%7; })(), haftaBas=gunEkle(T,-haftaGun);
+    const buHafta=topla(haftaBas,T), gecenHafta=topla(gunEkle(haftaBas,-7),gunEkle(T,-7));
+    const ayBas=T.slice(0,8)+'01', oncekiAyBas=(()=>{ const d=new Date(ayBas+'T12:00:00Z'); d.setUTCMonth(d.getUTCMonth()-1); return d.toISOString().slice(0,10); })();
+    const buAy=topla(ayBas,T), gecenAyAyni=topla(oncekiAyBas,(()=>{ const x=gunEkle(oncekiAyBas,Number(T.slice(8,10))-1); return x>=ayBas?gunEkle(ayBas,-1):x; })());
+    const seriAra=(a,b)=>{ const o=[]; for(let g=a; g<=b; g=gunEkle(g,1)) o.push(gunDeg(g)); return o; };
+    const kart=(lbl,v,k,a,b,son,arr)=>{ const yuz=b>0?(a-b)/b*100:null, asagi=yuz!=null&&yuz<0;
+      return {logo:'',hasLogo:false,noLogo:true,lbl,v,k,delta:yuz==null?'Önceki dönem verisi yok':(asagi?'↓ ':'↑ ')+virgul(Math.abs(yuz))+'% '+son,...this.kucukCizgi(arr),
+        ...(asagi?{pBg:'#CB272F',pFg:'#FFFFFF',stroke:'#CB272F',fill:'#FBE6E7'}:{pBg:'#E2F6D5',pFg:'#163300',stroke:'#163300',fill:'#E2F6D5'}),go:()=>api.go(ist?'stats':'news')}; };
+    const buyuk=n=>n>=1e6?virgul(n/1e6,2)+' M':this.fmt(n);
+    const LH=s.hist.length?s.hist:[0,0], lmx=Math.max(...LH), lmn=Math.min(...LH)*.97; const lpts=LH.map((v,i)=>[(i/(Math.max(1,LH.length-1)))*200,50-((v-lmn)/(lmx-lmn||1))*40]); const liveLine='M'+lpts.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' L');
+    /* ── GERÇEK: istatistik sayfası verisi ── */
+    const {bas,bit}=this.aralik(), D=s.ist[bas+'|'+bit], hazir=!!(D&&!D.hazirlaniyor&&!D.hata), X=hazir?D:null;
+    const oz2=(X&&X.ozet)||{}, on2=(X&&X.onceki)||{};
+    const GL=(X&&X.gunluk)||[], A0=GL.map(x=>Number(x.goruntulenme||0)), B0=GL.map(x=>Number(x.ziyaretci||0));
+    const A=A0.length>1?A0:[A0[0]||0,A0[0]||0], B=B0.length>1?B0:[B0[0]||0,B0[0]||0], n=A.length;
+    const cmax=Math.max(1,...A)*1.12, pa=this.path(A,800,280,cmax), pb=this.path(B,800,280,cmax);
+    let hover={on:false};
+    if(s.hover!=null&&GL.length){ const i=Math.min(s.hover,n-1); const pct=i/(n-1); const g=(GL[Math.min(i,GL.length-1)]||{}).gun; const d=g?new Date(g+'T12:00:00'):new Date();
+      hover={on:true,x:(pct*100).toFixed(2)+'%',tx:pct>0.8?'calc(-100% - 12px)':'12px',label:d.toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'short'}),a:this.fmt(A[i]),b:this.fmt(B[i])}; }
+    const yuk=v=>hazir?v:'…';
+    const KC=['#163300','#9FE870','#A0E1E1','#FFC091','#E2E7DD'];
+    const kat=(X&&X.kategori)||[], katT=Number(oz2.haber_okuma||0), kat4=kat.slice(0,4), katD=Math.max(0,katT-kat4.reduce((t,x)=>t+Number(x.okuma),0));
+    const shares=katT>0?[...kat4.map((x,i)=>[x.ad,Number(x.okuma)/katT*100,KC[i]]),...(katD>0?[['Diğer',katD/katT*100,KC[4]]]:[])]:[['Veri yok',100,KC[4]]];
+    let acc=0; const donut=shares.map(([label,p,c])=>{ const pr=Math.round(p*10)/10; const d={label,c,pct:Math.round(p)+'%',dash:pr+' '+(100-pr),off:String(-acc)}; acc+=pr; return d; });
+    const KY=(X&&X.kaynak)||{}, kyT=Math.max(1,['arama','dogrudan','sosyal','bildirim','diger'].reduce((t,k)=>t+Number(KY[k]||0),0));
+    const kaynaklar=[['Arama motorları','arama'],['Doğrudan','dogrudan'],['Sosyal medya','sosyal'],['Anlık bildirim','bildirim'],['Diğer','diger']].map(([label,k])=>[label,Number(KY[k]||0)]).sort((a,b)=>b[1]-a[1]);
+    const KR=['#163300','#163300','#80E142','#80E142','#C9CCC5'];
+    const CH=(X&&X.cihaz)||{}, chT=Math.max(1,Number(CH.mobil||0)+Number(CH.masaustu||0)+Number(CH.tablet||0));
+    const SU=(X&&X.sure)||{}, appK=(Number(SU.app_n||0)>=20&&Number(SU.web_n||0)>=20&&Number(SU.web)>0)?Number(SU.app)/Number(SU.web):0;
+    const kpiCikma=(()=>{ if(oz2.cikma==null) return {value:yuk('—'),delta:'—',...NOTR}; const v='%'+virgul(oz2.cikma); if(on2.cikma==null) return {value:v,delta:'—',...NOTR}; const f=Number(oz2.cikma)-Number(on2.cikma); return {value:v,delta:(f>=0?'↑ ':'↓ ')+virgul(Math.abs(f))+' puan',...(f>0?KIRMIZI:YESIL)}; })();
+    const kpiSure=(()=>{ if(oz2.ort_sure==null) return {value:yuk('—'),delta:'—',...NOTR}; const v=sureMetni(oz2.ort_sure); if(on2.ort_sure==null) return {value:v,delta:'—',...NOTR}; const f=Number(oz2.ort_sure)-Number(on2.ort_sure); return {value:v,delta:(f>=0?'↑ ':'↓ ')+Math.abs(f)+' sn',...(f>=0?YESIL:KIRMIZI)}; })();
+    const HB=(X&&X.haberler)||[], vmax=Math.max(1,...HB.map(x=>Number(x.okuma)));
+    const yorumlar=P.yorumlar||[], bekleyen=P.bekleyen||[];
+    return {app,todayReaders:this.fmt(bugunO),
+      todayDeltaVar:dg!=null,todayDelta:dg==null?'':(dg>=0?'↑ ':'↓ ')+virgul(Math.abs(dg))+'% dünden',todayBg:dg!=null&&dg<0?'#FBE6E7':'#E2F6D5',todayFg:dg!=null&&dg<0?'#A11F26':'#163300',
+      dashL1:etk(0),dashL2:etk(.25),dashL3:etk(.5),dashL4:etk(.75),
+      liveLine,liveArea:liveLine+' L200 56 L0 56 Z',
+      yest:[kart('Dün',this.fmt(dun),'Dünkü okuma',dun,oncekiGun,'önceki günden',seriAra(gunEkle(T,-14),dunGun))],
+      stores:(()=>{ const Tk=AP.map(([id,name,logo])=>({logo,hasLogo:true,noLogo:false,lbl:name,delta:'',pBg:'#E2F6D5',pFg:'#163300',stroke:'#163300',fill:'#E2F6D5',...this.kucukCizgi([0,0]),v:(ST[id].total||0).toLocaleString('tr-TR'),k:name+' indirme',go:()=>api.go('mobile')}));
+        const W=[kart('Bu hafta',this.fmt(buHafta),'Bu haftaki okuma',buHafta,gecenHafta,'geçen haftadan',seriAra(haftaBas,T)),kart('Bu ay',buyuk(buAy),'Bu ayki okuma',buAy,gecenAyAyni,'geçen aydan',seriAra(ayBas,T))];
+        return [...Tk,...W].slice(0,2); })(),
+      maintShort:db.settings.maintenance?'Bakım modu açık':'Bakım modu kapalı',maintDot:db.settings.maintenance?'#DF8700':'#9FE870',maintX2:db.settings.maintenance?'16px':'0px',
+      isDash:view==='dashboard', isStats:view==='stats', geo:view==='stats'?this.geo(X,api):{cd:{}},
+      dash:{line:dp.line,area:dp.area}, live:this.fmt(s.live), liveRoll:this.roll(this.fmt(s.live)), liveDelta:(s.live>=s.prev?'↑ ':'↓ ')+Math.abs(s.live-s.prev), liveDeltaC:s.live>=s.prev?'#B9D9A4':'#F2A3A7',liveStroke:s.live>=s.prev?'#B9D9A4':'#E57A80',liveFill:s.live>=s.prev?'rgba(140,190,110,.22)':'rgba(229,122,128,.22)', goStats:()=>api.go(ist?'stats':'news'),
+      maintBg:maint?'#FFF1D1':'#EDF0EA', maintTrack:maint?'#163300':'#C9CCC5', maintX:maint?'20px':'0px',
+      maintText:maint?'Site ziyaretçilere kapalı. Yalnızca yöneticiler giriş yapabilir.':'Site şu an herkese açık. Açarsan ziyaretçiler bakım notunu görür.',
+      toggleMaint:()=>{ if(!(api.izin&&api.izin('ayar.yonet'))) return api.toast('info','Yalnızca yöneticiler','Bakım modunu yönetici açıp kapatır.');
+        if(maint){ api.setDb('settings',st=>({...st,maintenance:false})).then(()=>api.toast('success','Bakım modu kapatıldı','Site yeniden yayında.'),()=>{}); }
+        else api.modal({title:'Bakım modu açılsın mı?',body:'Ziyaretçiler siteye erişemez ve bakım notunu görür. Yöneticiler giriş yapmaya devam eder.',icon:I.wrench,tone:'neutral',confirm:'Bakım modunu aç',
+          fields:[{key:'note',label:'Ziyaretçilere gösterilecek not',type:'area',value:db.settings.maintenanceNote}],
+          onConfirm:v=>{ api.setDb('settings',st=>({...st,maintenance:true,maintenanceNote:v.note||st.maintenanceNote})).then(()=>api.toast('info','Bakım modu açık','Site ziyaretçilere kapatıldı.'),()=>{}); }}); },
+      /* yama 315: yalnız verisi gelen (izni olan) kartlar — moderatöre sıfır yazılı kart çizilmez */
+      istVar:PY.ist, pendingVar:PY.hab, yorumVar:PY.yrm,
+      kpis:[
+        oz.yayin_bugun!=null&&{label:'Bugün yayınlanan',value:this.fmt(oz.yayin_bugun),icon:I.news,bg:'#E2F6D5',go:()=>api.go('news')},
+        (yon||P.tur==='yazar')&&{label:'Onay bekleyen',value:this.fmt(yon?(db.sayac||{}).haber:P.bekleyenSayi),icon:I.inbox,bg:'#FFEB69',go:()=>api.go('pending')},
+        oz.yorum_bugun!=null&&{label:'Yeni yorum',value:this.fmt(oz.yorum_bugun),icon:I.comment,bg:'#A0E1E1',go:()=>api.go(api.izin&&api.izin('yorum.yonet',true)?'comments':'news')},
+        (api.izin&&api.izin('bulten.yonet')&&oz.abone_bugun!=null)?{label:'Yeni abone',value:this.fmt(oz.abone_bugun),icon:I.card,bg:'#FFD7EF',go:()=>api.go('subscription')}
+           :((P.etkilesim||{}).okuma!=null?{label:'Toplam okunma',value:sayiKisa(Number(P.etkilesim.okuma)||0),icon:I.card,bg:'#FFD7EF',go:()=>api.go('news')}:null),
+      ].filter(Boolean),
+      pending:bekleyen.map(p=>({title:p.title,sub:p.yazar+' · '+p.kategori+' · '+p.tarih,color:p.renk,initials:basHarf(p.yazar),open:()=>api.go('newsDetail',p.id),onaylar:yon,
+        approve:async()=>{ if(!yon) return;
+          api.setDb('pano',pn=>({...pn,bekleyen:(pn.bekleyen||[]).filter(x=>x.id!==p.id)}));
+          try{ await api.rpc('approve_article',{p_article_id:p.id}); api.toast('success','Haber yayınlandı',p.title); api.yenile(); }
+          catch(e){ api.toast('error','Yayınlanamadı',hataMetni(e)); api.yenile(); } }})),
+      noPending:!bekleyen.length, noComments:!yorumlar.length, goPending:()=>api.go('pending'), goComments:()=>api.go('comments'),
+      recentComments:yorumlar.map(c=>({name:c.ad,initials:basHarf(c.ad),color:c.renk,time:c.zaman,text:c.metin,newsTitle:'↳ '+c.haberBaslik,openNews:()=>c.haberId&&api.go('newsDetail',c.haberId)})),
+      ranges:[[1,'Bugün'],['y','Dün'],[7,'7 gün'],[30,'30 gün'],[90,'90 gün'],['m','Bu ay']].map(([v,label])=>({label,pick:()=>this.setState({range:v,hover:null,geoCity:null}),bg:s.range===v?'#163300':'transparent',fg:s.range===v?'#fff':'#163300'})),
+      rp:(()=>{ const fm=fmGun, d0=s.cFrom||gunEkle(T,-29), d1=s.cTo||T, days=Math.round((new Date(d1)-new Date(d0))/864e5)+1, isC=s.range==='c';
+        const sh=k=>gunEkle(T,-k), oAy=(()=>{ const x=new Date(T.slice(0,8)+'01T12:00:00Z'); x.setUTCDate(0); return x.toISOString().slice(0,10); })();
+        const hata=d1<d0?'Bitiş, başlangıçtan önce olamaz.':d1>T?'Bitiş bugünden sonra olamaz.':days>366?'En fazla 366 gün seçebilirsin.':d0<gunEkle(T,-800)?'En fazla 800 gün geriye gidebilirsin.':'';
+        return {isOpen:!!s.rpOpen,label:isC?fm(s.cFrom2)+' – '+fm(s.cTo2):'Özel tarih',bd:isC?'#163300':'#C9CCC5',bg:isC?'#E2F6D5':'#fff',from:d0,to:d1,toBd:hata?'#CB272F':'#C9CCC5',summary:hata||days+' gün seçildi · '+fm(d0)+' – '+fm(d1),
+          quick:[['Geçen hafta',sh(13),sh(7)],['Geçen ay',oAy.slice(0,8)+'01',oAy],['Bu yıl',T.slice(0,4)+'-01-01',T],['Son 6 ay',sh(182),T]].map(([label,a,b])=>({label,pick:()=>this.setState({cFrom:a,cTo:b})})),
+          open:()=>this.setState({rpOpen:true}),close:()=>this.setState({rpOpen:false}),stop:e=>e.stopPropagation(),onFrom:e=>this.setState({cFrom:e.target.value}),onTo:e=>this.setState({cTo:e.target.value}),
+          apply:()=>{ if(hata) return; this.setState({range:'c',cFrom2:d0,cTo2:d1,cDays:days,rpOpen:false,hover:null,geoCity:null}); }}; })(),
+      statKpis:[
+        {label:'Tekil okuyucu',value:yuk(this.fmt(oz2.ziyaretci)),...(hazir?degisim(oz2.ziyaretci,on2.ziyaretci):{delta:'…',...NOTR})},
+        {label:'Sayfa görüntüleme',value:yuk(this.fmt(oz2.goruntulenme)),...(hazir?degisim(oz2.goruntulenme,on2.goruntulenme):{delta:'…',...NOTR})},
+        {label:'Ort. okuma süresi',...(hazir?kpiSure:{value:'…',delta:'…',...NOTR})},
+        {label:'Hemen çıkma',...(hazir?kpiCikma:{value:'…',delta:'…',...NOTR})},
+      ].map(k=>({label:k.label,value:k.value,delta:k.delta,bg:k.bg,fg:k.fg})),
+      chart:{lineA:pa.line,areaA:pa.area,lineB:pb.line,from:fmGun(bas),to:bit===T?'Bugün':fmGun(bit)},
+      hover,
+      onChartMove:e=>{ const r=e.currentTarget.getBoundingClientRect(); const pct=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)); const i=Math.round(pct*(n-1)); if(i!==this.state.hover) this.setState({hover:i}); },
+      onChartLeave:()=>this.setState({hover:null}),
+      sources:kaynaklar.map(([label,v],i)=>({label,pct:Math.round(v/kyT*100)+'%',c:KR[i]})),
+      donut,
+      appKatVar:appK>=1.1,appKat:virgul(appK)+' kat',
+      devices:[['Mobil',CH.mobil,'#163300'],['Masaüstü',CH.masaustu,'#9FE870'],['Tablet',CH.tablet,'#A0E1E1']].map(([label,v,c])=>({label,pct:Math.round(Number(v||0)/chT*100)+'%',c})),
+      topNews:HB.map((x,i)=>({rank:i+1,title:x.baslik,topic:x.kategori||'—',author:x.yazar||'—',views:this.fmt(x.okuma),w:Math.round(Number(x.okuma)/vmax*100)+'%',open:()=>api.go('newsDetail',x.id)})),
+      topAuthors:((X&&X.yazarlar)||[]).map(a=>({id:a.id,name:a.ad,role:a.unvan||'Yazar',color:renkSec(a.id),initials:basHarf(a.ad),reads:sayiKisa(Number(a.okuma)),open:()=>api.go('authorDetail',a.id)})),
+    };
+  }
+  render() { return <AdminInsightsSablon v={kapsam(this)} />; }
+}

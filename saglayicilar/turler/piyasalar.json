@@ -1,0 +1,53 @@
+{
+  "tip": "piyasalar",
+  "surum": 1,
+  "hizmet": "piyasa",
+  "baslik": "Piyasalar",
+  "aciklama": "Sitenin bugün kullandığı piyasa sağlayıcısı (TCMB tabanlı döviz, madenler, kripto, altın türleri, döviz serileri).",
+  "veriler": [
+    "Döviz",
+    "Maden",
+    "Kripto",
+    "Altın türleri",
+    "Seri"
+  ],
+  "ayarlar": [
+    {
+      "ad": "adres",
+      "etiket": "API adresi",
+      "tur": "url",
+      "yerTutucu": "https://piyasa.rovandcloud.com",
+      "grup": "Bağlantı"
+    }
+  ],
+  "sirlar": [
+    {
+      "ad": "api_anahtari",
+      "etiket": "API anahtarı (x-api-key)"
+    }
+  ],
+  "adresli": true,
+  "sina": {
+    "adimlar": [
+      "Sunucuya bağlan",
+      "Anahtarı doğrula",
+      "Örnek veri oku"
+    ],
+    "zaman_asimi_sn": 30
+  },
+  "kartlar": [
+    {
+      "anahtar": "piyasalar",
+      "sira": 40,
+      "ad": "Piyasalar",
+      "kisa": "Döviz, maden, kripto, altın",
+      "renk": "#0E8F6E",
+      "harf": "P",
+      "sistemId": "piyasalar"
+    }
+  ],
+  "ortak_ontanim": {
+    "zaman_asimi_sn": 15,
+    "yeniden_deneme": 1
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "tip": "cloudflare",
+  "surum": 1,
+  "hizmet": "altyapi",
+  "baslik": "Cloudflare",
+  "aciklama": "Silinen görsel ve videoları Cloudflare önbelleğinden de düşürür (yüklemeler bir yıl önbellekte tutuluyor). Belirteç: Cloudflare › Profil › API Tokens › Create Token › Custom token; izin Zone › Cache Purge › Purge, kaynak yalnız sitenizin alan adı. Belirteç tarayıcıda şifrelenir, yalnız bot çözer.",
+  "ayarlar": [
+    {
+      "ad": "zone_id",
+      "etiket": "Zone kimliği",
+      "tur": "metin",
+      "baglanti": true,
+      "zorunlu": true,
+      "yerTutucu": "32 karakter",
+      "ipucu": "Alan adı › Genel bakış › sağ altta API bölümü",
+      "grup": "Bağlantı"
+    }
+  ],
+  "sirlar": [
+    {
+      "ad": "api_token",
+      "etiket": "API belirteci",
+      "yerTutucu": "Cache Purge izinli belirteç",
+      "bicim": "^[A-Za-z0-9_-]{30,200}$",
+      "bicimIletisi": "Belirteç harf, rakam, - ve _ içerir; boşluk yok"
+    }
+  ],
+  "sina": {
+    "adimlar": [
+      "Belirteci doğrula",
+      "Alan adı (zone) iznini denetle"
+    ],
+    "zaman_asimi_sn": 30
+  },
+  "kartlar": [
+    {
+      "anahtar": "cloudflare",
+      "sira": 320,
+      "ad": "Cloudflare",
+      "kisa": "CDN önbellek temizliği",
+      "renk": "#F38020",
+      "harf": "CF",
+      "sistemId": "cloudflare",
+      "logo": "/assets/logos/cf.png"
+    }
+  ]
+}

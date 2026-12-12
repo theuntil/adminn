@@ -1,0 +1,55 @@
+{
+  "tip": "vapid",
+  "surum": 1,
+  "hizmet": "altyapi",
+  "baslik": "Web Push (VAPID)",
+  "aciklama": "Tarayıcı bildirimleri. Site aboneliklerde buradaki açık anahtarı kullanır, bot özel anahtarla imzalar. Daha önce kullandığın bir anahtar çifti varsa aynısını gir. Yeni çift üretilirse tarayıcılar siteyi yeniden açtığında yeni anahtarla abone olur; o zamana dek bildirim almaz.",
+  "ayarlar": [
+    {
+      "ad": "public_key",
+      "etiket": "Açık anahtar",
+      "tur": "metin",
+      "baglanti": true,
+      "zorunlu": true,
+      "yerTutucu": "B ile başlayan 87 karakter",
+      "grup": "Bağlantı"
+    },
+    {
+      "ad": "subject",
+      "etiket": "İletişim adresi",
+      "tur": "metin",
+      "baglanti": true,
+      "zorunlu": true,
+      "yerTutucu": "mailto:destek@alanadi.com",
+      "ipucu": "Push servisleri sorun olursa buraya yazar",
+      "grup": "Bağlantı"
+    }
+  ],
+  "sirlar": [
+    {
+      "ad": "ozel_anahtar",
+      "etiket": "Özel anahtar",
+      "yerTutucu": "43 karakter",
+      "bicim": "^[A-Za-z0-9_-]{43}$",
+      "bicimIletisi": "Özel anahtar 43 karakterlik base64url olmalı"
+    }
+  ],
+  "sina": {
+    "adimlar": [
+      "Anahtar çiftini denetle"
+    ],
+    "zaman_asimi_sn": 30
+  },
+  "kartlar": [
+    {
+      "anahtar": "vapid",
+      "sira": 340,
+      "ad": "Web Push",
+      "kisa": "Tarayıcı bildirimleri (VAPID)",
+      "renk": "#2F6FED",
+      "harf": "WP",
+      "sistemId": "vapid",
+      "logo": "/assets/logos/web.svg"
+    }
+  ]
+}

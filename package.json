@@ -1,0 +1,43 @@
+{
+  "name": "kuzeybati-admin",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "saglayici": "node saglayicilar/uret.mjs",
+    "test": "node saglayicilar/uret.mjs --denetle && tsx src/lib/test-saglayici-tur.ts && tsx src/lib/test-onek-yetki.ts && tsx src/lib/test-kasa.ts && tsx src/lib/test-pano.ts && tsx src/lib/test-sistem.ts && tsx src/lib/test-kurulum-kodu.ts && tsx src/lib/test-posta-sifre.ts && tsx src/lib/test-posta-yonetim.ts && tsx src/lib/test-posta-dns.ts && tsx src/lib/test-posta-kutu.ts && tsx src/lib/test-posta-gorunum.ts && tsx src/lib/test-surum-uyumu.ts && tsx src/lib/test-ajans.ts && tsx src/lib/test-yorum-detay.ts && tsx src/lib/test-haber-icgoru.ts && tsx src/lib/test-kayitlar.ts && tsx src/lib/test-yetki.ts && tsx src/lib/test-ekip.ts && tsx src/lib/test-sifre-gucu.ts && tsx src/lib/test-csp.ts && tsx src/lib/test-ayar312.ts && tsx src/lib/test-bildirim-kutu.ts && tsx src/lib/test-servis-kartlari.ts && tsx src/lib/test-dil-yonetimi.ts && tsx src/lib/test-kurulum-sihirbazi.ts && tsx src/lib/test-konum.ts && tsx src/lib/test-eposta-ozet.ts && tsx src/lib/test-davet-akisi.ts && tsx src/lib/test-posta-liste.ts"
+  },
+  "dependencies": {
+    "@hugeicons/core-free-icons": "4.3.0",
+    "@hugeicons/react": "^1.1.10",
+    "@supabase/ssr": "^0.7.0",
+    "@supabase/supabase-js": "^2.112.3",
+    "clsx": "^2.1.1",
+    "next": "^15.5.29",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "tailwind-merge": "^3.7.1"
+  },
+  "devDependencies": {
+    "@next/eslint-plugin-next": "^16.3.4",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "typescript": "^5.7.0",
+    "typescript-eslint": "^8.69.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "description": "Kuzeybatı Haber — yönetim paneli (ayrı servis)",
+  "overrides": {
+    "postcss": "8.5.34"
+  }
+}

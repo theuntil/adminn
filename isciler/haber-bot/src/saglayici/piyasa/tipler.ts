@@ -1,0 +1,89 @@
+/**
+ * Piyasa verisi — sitenin beklediği şekiller (yama 278).
+ *
+ * ⚠ BU ŞEKİLLER SİTEYLE BİREBİR AYNI OLMALI:
+ *   kuzeybati-web/src/lib/piyasa/client.ts (Kur, Maden, Kripto,
+ *   TarihliNokta). Site anlık görüntüyü DOĞRUDAN bu biçimde okuyor;
+ *   iOS uygulaması da sitenin /api/piyasa ucundan aynı alanları.
+ *   Maden kimlikleri: altin, gumus, platin, paladyum (küçük harf).
+ */
+import type { SaglayiciKaydi, SinamaSonucu } from "../tipler.js";
+
+export interface Degisim { diff?: number | null; pct?: number | null }
+
+export interface Kur {
+  code: string;
+  name?: string | null;
+  forexBuying?: number | null;
+  forexSelling?: number | null;
+  banknoteBuying?: number | null;
+  banknoteSelling?: number | null;
+  unit?: number | null;
+  oneUnitTry?: number | null;
+  crossRateUsd?: number | null;
+  change?: Degisim | null;
+}
+
+export interface Maden {
+  id: string;
+  name?: string | null;
+  date?: string | null;
+  spot?: {
+    tryPerGram?: number | null;
+    tryPerKg?: number | null;
+    usdPerOunce?: number | null;
+    changePct?: number | null;
+  } | null;
+  noData?: boolean;
+}
+
+export interface Kripto {
+  symbol: string;
+  name?: string | null;
+  usd?: number | null;
+  try?: number | null;
+  changePct24h?: number | null;
+  lastUpdated?: string | null;
+}
+
+export interface TarihliNokta { tarih: string; deger: number }
+
+export interface KurlarVeri { date: string | null; data: Kur[] }
+export interface MadenlerVeri { data: Maden[] }
+export interface KriptoVeri { usdTry: number | null; usdTryDate: string | null; data: Kripto[] }
+export interface AltinlarVeri { data: unknown[] }
+export interface SeriVeri { data: TarihliNokta[] }
+
+export type PiyasaTur = "kurlar" | "madenler" | "kripto" | "altinlar" | "seri";
+
+export interface PiyasaSaglayici {
+  readonly kayit: SaglayiciKaydi;
+  readonly yetenekler: ReadonlySet<PiyasaTur>;
+  /** Tür başına yenileme aralığı (sn) — sağlayıcının kotasına göre */
+  aralikSn(tur: PiyasaTur): number;
+  eksik(): string | null;
+  kurlar?(signal?: AbortSignal): Promise<KurlarVeri | null>;
+  madenler?(signal?: AbortSignal): Promise<MadenlerVeri | null>;
+  kripto?(signal?: AbortSignal): Promise<KriptoVeri | null>;
+  altinlar?(signal?: AbortSignal): Promise<AltinlarVeri | null>;
+  seri?(kod: string, gun: number, signal?: AbortSignal): Promise<TarihliNokta[] | null>;
+  sina(signal?: AbortSignal): Promise<SinamaSonucu>;
+}
+
+export const TROY_ONS_GRAM = 31.1034768;
+
+/** Sonlu sayı ya da null ("41,23" de kabul) */
+export function sayi(v: unknown): number | null {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  if (typeof v === "string" && v.trim() !== "") {
+    const n = Number(v.trim().replace(/\s/g, "").replace(",", "."));
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+/** Unix ms → İstanbul günü (YYYY-MM-DD) */
+export function istanbulGunu(ms: number): string {
+  const d = new Date(ms + 3 * 3600_000);
+  return d.toISOString().slice(0, 10);
+}

@@ -1,0 +1,57 @@
+# yama 312 (denetim O-03): her gönderimde derleme ve sınavlar.
+# Sırlar GEREKMEZ: sınavlar sahte değerlerle koşar; hiçbir adım ortam değişkeni ya da anahtar istemez.
+name: denetim
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  panel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: package-lock.json }
+      - run: npm ci
+      - run: npx tsc --noEmit -p .
+      - run: npm test
+      - run: npm run build
+  bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults: { run: { working-directory: isciler/haber-bot } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: isciler/haber-bot/package-lock.json }
+      - run: npm ci
+      - run: npx tsc --noEmit -p .
+      - run: npm test
+  kimlik:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults: { run: { working-directory: isciler/kimlik } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: isciler/kimlik/package-lock.json }
+      - run: npm ci
+      - run: npx tsc --noEmit -p .
+      - run: npm test
+  yonetici:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: node --check calistir/yonetici.mjs
+  imaj:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    needs: [panel, bot, kimlik, yonetici]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t kuzeybati-admin:denetim .

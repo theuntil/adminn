@@ -1,0 +1,645 @@
+import { createReadStream, statSync } from "node:fs";
+import { S3Client, PutObjectCommand, HeadObjectCommand, DeleteObjectsCommand, DeleteObjectCommand,
+         GetObjectCommand, ListObjectsV2Command, GetBucketCorsCommand, PutBucketCorsCommand } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { Upload } from "@aws-sdk/lib-storage";
+import { log } from "../lib/logger.js";
+import { BotError } from "../lib/errors.js";
+import { cdnKok, r2Coz, type R2Bilgi } from "../altyapi/anahtarlar.js";
+
+/**
+ * Cloudflare R2 — S3 uyumlu.
+ *
+ * R2 NOTLARI:
+ *  - region "auto" olmalı; "eeur" yazarsan SDK imza hatası verir
+ *  - ContentType AÇIKÇA verilmeli; R2 tahmin etmez, boş bırakılırsa
+ *    tarayıcı görseli indirmeye çalışır
+ *  - checksum davranışı S3'ten biraz farklı → SDK v3.700+ gerekli
+ *
+ * ┌─ 30m: BİLGİ PANELDEN, ÇALIŞIRKEN DEĞİŞEBİLİR ⚠️ ────────────┐
+ * │ Hesap, kova, CDN ve anahtarlar Servisler › Altyapı ›         │
+ * │ Depolama'da (kasa). İstemci, bilginin izi değişince yeniden   │
+ * │ kuruluyor: panelde anahtar değiştirmek için yeniden dağıtım   │
+ * │ gerekmiyor. Depolama ayarlanmamışsa işler yeniden denenecek   │
+ * │ hatayla bekliyor (bot düşmüyor).                              │
+ * └──────────────────────────────────────────────────────────────┘
+ */
+let client: { iz: string; c: S3Client } | null = null;
+
+/**
+ * ┌─ İMZALI ADRES BOŞ DOSYANIN SAĞLAMASINI TAŞIYORDU ⚠️ ─────────────┐
+ * │ AWS SDK v3 (3.729+) her isteğe öntanımlı CRC32 sağlaması ekliyor; │
+ * │ imzalı yükleme adresinde gövde olmadığı için sağlama BOŞ dosyanın  │
+ * │ değeriydi (x-amz-checksum-crc32=AAAAAA==). Tarayıcı gerçek dosyayı │
+ * │ gönderince R2 sağlama tutmadığı için yüklemeyi reddeder. Sağlama   │
+ * │ yalnız işlem gerektirdiğinde hesaplanıyor (R2'nin önerdiği ayar).  │
+ * └──────────────────────────────────────────────────────────────────┘
+ */
+export function istemciKur(b: R2Bilgi, requestTimeout = 120_000): S3Client {
+  return new S3Client({
+    region: b.region || "auto",
+    endpoint: b.endpoint,
+    credentials: { accessKeyId: b.accessKeyId, secretAccessKey: b.secretAccessKey },
+    forcePathStyle: true,
+    maxAttempts: 3,
+    requestHandler: { requestTimeout },
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    responseChecksumValidation: "WHEN_REQUIRED",
+  });
+}
+
+/** Geçerli depolama bilgisi; yoksa yeniden denenecek hata */
+function bilgi(): { b: R2Bilgi; iz: string } {
+  const c = r2Coz();
+  if (!c.deger) {
+    throw new BotError(
+      c.sorun ? `Depolama kullanılamıyor: ${c.sorun}` : "Depolama ayarlanmadı (Servisler › Altyapı › Depolama)",
+      { kind: "media_upload", retryable: true, context: { kaynak: c.kaynak } },
+    );
+  }
+  return { b: c.deger, iz: c.izi };
+}
+
+export function s3(): S3Client {
+  const { b, iz } = bilgi();
+  if (client?.iz === iz) return client.c;
+  client?.c.destroy();
+  client = { iz, c: istemciKur(b) };
+  return client.c;
+}
+
+/** Geçerli kova (panel ya da eski ortam) */
+export function kova(): string {
+  return bilgi().b.bucket;
+}
+
+/** Depolama kullanılabilir mi (sır yok) */
+export function depoDurumu(): { hazir: boolean; kaynak: string; sorun: string | null; cdnBase: string; kova: string | null } {
+  const c = r2Coz();
+  return { hazir: c.deger !== null, kaynak: c.kaynak, sorun: c.sorun, cdnBase: cdnKok(), kova: c.deger?.bucket ?? null };
+}
+
+const CONTENT_TYPES: Record<string, string> = {
+  avif: "image/avif", webp: "image/webp", jpeg: "image/jpeg", jpg: "image/jpeg",
+  png: "image/png", mp4: "video/mp4", m4a: "audio/mp4", json: "application/json",
+};
+
+export function contentTypeFor(ext: string): string {
+  return CONTENT_TYPES[ext.replace(/^\./, "").toLowerCase()] ?? "application/octet-stream";
+}
+
+/**
+ * Depolama yolu şeması:
+ *   media/{yyyy}/{mm}/{dd}/{haberKodu}/{externalKey}/{variant}.{ext}
+ *
+ * Tarih bazlı klasörleme: ileride "2025'i sil" gibi toplu işlem kolay olsun.
+ * İçerik asla değişmediği için CDN'de 1 yıl cache güvenli.
+ */
+export function buildStorageKey(opts: {
+  haberKodu: string;
+  externalKey: string;
+  publishedAt: Date | null;
+}): string {
+  const d = opts.publishedAt ?? new Date();
+  const yyyy = d.getUTCFullYear();
+  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(d.getUTCDate()).padStart(2, "0");
+  const safe = (s: string) => s.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 64);
+  return `media/${yyyy}/${mm}/${dd}/${safe(opts.haberKodu)}/${safe(opts.externalKey)}`;
+}
+
+/** DB'de tam URL saklanmaz; okuma anında burada birleşir */
+export function publicUrl(storageKey: string, variant: string, ext: string): string {
+  return `${cdnKok()}/${storageKey}/${variant}.${ext}`;
+}
+
+export interface UploadResult { key: string; bytes: number; etag: string | null }
+
+/** Küçük dosyalar (görsel varyantları) — bellekten tek atışta */
+export async function putBuffer(
+  key: string, body: Buffer, ext: string,
+  meta?: Record<string, string>,
+): Promise<UploadResult> {
+  try {
+    const res = await s3().send(new PutObjectCommand({
+      Bucket: kova(),
+      Key: key,
+      Body: body,
+      ContentType: contentTypeFor(ext),
+      // Path'te içerik hiç değişmiyor → uzun cache güvenli
+      CacheControl: "public, max-age=31536000, immutable",
+      Metadata: meta,
+    }));
+    return { key, bytes: body.byteLength, etag: res.ETag ?? null };
+  } catch (err) {
+    throw new BotError(`R2 yükleme hatası: ${key}`, {
+      kind: "media_upload", retryable: true, cause: err, context: { key },
+    });
+  }
+}
+
+/**
+ * Büyük dosyalar (video) — DİSKTEN AKIŞ.
+ *
+ * KRİTİK: 82 MB'lik videoyu readFileSync ile belleğe alma. Üç video
+ * paralel gelirse container OOM-kill olur. Bu botların en sık
+ * öldüğü yer. Upload sınıfı 8 MB'lik parçalar halinde gönderir.
+ */
+export async function putFileStream(
+  key: string, filePath: string, ext: string,
+  meta?: Record<string, string>,
+): Promise<UploadResult> {
+  const size = statSync(filePath).size;
+  try {
+    const upload = new Upload({
+      client: s3(),
+      params: {
+        Bucket: kova(),
+        Key: key,
+        Body: createReadStream(filePath),
+        ContentType: contentTypeFor(ext),
+        CacheControl: "public, max-age=31536000, immutable",
+        Metadata: meta,
+      },
+      partSize: 8 * 1024 * 1024,
+      queueSize: 2,       // paylaşımlı sunucu: bant genişliğini tekelleştirme
+      leavePartsOnError: false,
+    });
+
+    upload.on("httpUploadProgress", (p) => {
+      if (p.loaded && size > 20_000_000) {
+        log.debug("Yükleme ilerleme", {
+          key, percent: Math.round((p.loaded / size) * 100),
+        });
+      }
+    });
+
+    const res = await upload.done();
+    return { key, bytes: size, etag: (res as { ETag?: string }).ETag ?? null };
+  } catch (err) {
+    throw new BotError(`R2 akış yükleme hatası: ${key}`, {
+      kind: "media_upload", retryable: true, cause: err, context: { key, size },
+    });
+  }
+}
+
+export async function objectExists(key: string): Promise<boolean> {
+  try {
+    await s3().send(new HeadObjectCommand({ Bucket: kova(), Key: key }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Yeniden işleme öncesi eski varyantları temizle */
+export async function deletePrefix(keys: string[]): Promise<number> {
+  if (keys.length === 0) return 0;
+  try {
+    const res = await s3().send(new DeleteObjectsCommand({
+      Bucket: kova(),
+      Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true },
+    }));
+    return keys.length - (res.Errors?.length ?? 0);
+  } catch (err) {
+    log.warn("R2 silme başarısız", { err, count: keys.length });
+    return 0;
+  }
+}
+
+/** Açılış kontrolü — yanlış anahtarı ilk medyada değil şimdi öğren */
+export async function verifyStorage(): Promise<boolean> {
+  const d = depoDurumu();
+  if (!d.hazir) {
+    log.warn(d.sorun
+      ? `Depolama kullanılamıyor: ${d.sorun} (Servisler › Altyapı › Depolama)`
+      : "Depolama henüz ayarlanmadı: medya işleri Servisler › Altyapı › Depolama girilene dek bekler");
+    return false;
+  }
+  const probe = `_health/${Date.now()}.json`;
+  try {
+    await putBuffer(probe, Buffer.from(JSON.stringify({ ok: true })), "json");
+    await deletePrefix([probe]);
+    log.info("R2 bağlantısı doğrulandı", { bucket: d.kova, kaynak: d.kaynak });
+    return true;
+  } catch (err) {
+    log.error("R2 doğrulaması başarısız", { err, bucket: d.kova });
+    return false;
+  }
+}
+
+/**
+ * Verilen bilgiyle sınama (panelde "Bağlantıyı sına"; kayıt kapalıyken de):
+ * küçük bir dosya yazılıp silinir. İleti sır içermez.
+ */
+export async function depoBilgiyleSina(b: R2Bilgi): Promise<{ ok: boolean; ms: number; ipucu?: string }> {
+  const c = istemciKur(b, 15_000);
+  const t0 = Date.now();
+  const probe = `_health/sinama-${Date.now().toString(36)}.txt`;
+  try {
+    await c.send(new PutObjectCommand({ Bucket: b.bucket, Key: probe, Body: "ok", ContentType: "text/plain" }));
+    await c.send(new DeleteObjectCommand({ Bucket: b.bucket, Key: probe }));
+    return { ok: true, ms: Date.now() - t0 };
+  } catch (e) {
+    const ad = (e as { name?: string })?.name ?? "";
+    const kod = (e as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode;
+    const ipucu = ad === "NoSuchBucket" ? "Kova bulunamadı (adı doğru mu?)"
+      : ad === "InvalidAccessKeyId" || kod === 401 ? "Erişim anahtarı tanınmadı"
+      : ad === "SignatureDoesNotMatch" ? "Gizli anahtar yanlış"
+      : ad === "AccessDenied" || kod === 403 ? "Anahtarın bu kovaya yazma izni yok (Object Read & Write)"
+      : ad === "TimeoutError" || ad === "AbortError" ? "Depolama yanıt vermedi"
+      : /ENOTFOUND|EAI_AGAIN|getaddrinfo/i.test(String((e as Error)?.message ?? "")) ? "Uç adres çözülemedi (hesap kimliği doğru mu?)"
+      : `Depolamaya yazılamadı${kod ? ` (HTTP ${kod})` : ""}`;
+    return { ok: false, ms: Date.now() - t0, ipucu };
+  } finally {
+    c.destroy();
+  }
+}
+
+/**
+ * İmzalı yükleme adresi (panel ve site tarayıcıdan doğrudan R2'ye yükler).
+ * Anahtar ve tür denetimi çağıranda (panelin yetki kuralları) ve köprüde.
+ */
+export async function imzaliYukleme(p: {
+  key: string; contentType: string; bytes: number; disposition?: "attachment" | null; expiresIn?: number;
+}): Promise<{ url: string; publicUrl: string; expiresIn: number }> {
+  const { b } = bilgi();
+  const expiresIn = Math.max(60, Math.min(900, p.expiresIn ?? 300));
+  const url = await getSignedUrl(s3(), new PutObjectCommand({
+    Bucket: b.bucket,
+    Key: p.key,
+    ContentType: p.contentType,
+    /* ContentLength imzaya dahil: beyan edilenden büyük dosya yüklenemez */
+    ContentLength: p.bytes,
+    CacheControl: "public, max-age=31536000, immutable",
+    ContentDisposition: p.disposition === "attachment" ? "attachment" : undefined,
+  }), { expiresIn });
+  const kok = cdnKok();
+  return { url, publicUrl: kok ? `${kok}/${p.key}` : p.key, expiresIn };
+}
+
+/**
+ * Tarayıcıdan doğrudan yükleme için kova CORS kuralı (panel ve site adresleri).
+ * Kural kovanın ayarıdır: anahtarın "Admin Read & Write" yetkisi gerekir; yoksa
+ * panel kuralı kopyalanacak biçimde gösterir.
+ */
+export interface CorsDurumu { ok: boolean; kaynaklar: string[]; ipucu?: string }
+
+function corsHatasi(e: unknown): string {
+  const ad = (e as { name?: string })?.name ?? "";
+  const kod = (e as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode;
+  if (ad === "AccessDenied" || kod === 403) return "Anahtarın kova ayarını değiştirme yetkisi yok (Admin Read & Write gerekir)";
+  if (ad === "NoSuchBucket") return "Kova bulunamadı";
+  if (ad === "TimeoutError" || ad === "AbortError") return "Depolama yanıt vermedi";
+  return `Kova ayarı okunamadı${kod ? ` (HTTP ${kod})` : ""}`;
+}
+
+export async function corsOku(): Promise<CorsDurumu> {
+  const { b } = bilgi();
+  const c = istemciKur(b, 15_000);
+  try {
+    const r = await c.send(new GetBucketCorsCommand({ Bucket: b.bucket }));
+    const kaynaklar = [...new Set((r.CORSRules ?? [])
+      .filter((k) => (k.AllowedMethods ?? []).includes("PUT"))
+      .flatMap((k) => k.AllowedOrigins ?? []))];
+    return { ok: true, kaynaklar };
+  } catch (e) {
+    if ((e as { name?: string })?.name === "NoSuchCORSConfiguration") return { ok: true, kaynaklar: [] };
+    return { ok: false, kaynaklar: [], ipucu: corsHatasi(e) };
+  } finally {
+    c.destroy();
+  }
+}
+
+export async function corsYaz(kaynaklar: string[]): Promise<CorsDurumu> {
+  const { b } = bilgi();
+  const c = istemciKur(b, 15_000);
+  try {
+    await c.send(new PutBucketCorsCommand({
+      Bucket: b.bucket,
+      CORSConfiguration: {
+        CORSRules: [{
+          AllowedOrigins: kaynaklar,
+          AllowedMethods: ["PUT", "GET", "HEAD"],
+          AllowedHeaders: ["*"],
+          ExposeHeaders: ["ETag"],
+          MaxAgeSeconds: 3600,
+        }],
+      },
+    }));
+    return { ok: true, kaynaklar };
+  } catch (e) {
+    return { ok: false, kaynaklar, ipucu: corsHatasi(e) };
+  } finally {
+    c.destroy();
+  }
+}
+
+/** Kısa ömürlü okuma adresi (kimlik API'si eski kipte posta eki indirirken) */
+export async function imzaliOkuma(key: string, expiresIn = 120): Promise<string> {
+  const { b } = bilgi();
+  return getSignedUrl(s3(), new GetObjectCommand({ Bucket: b.bucket, Key: key }), { expiresIn });
+}
+
+/** Tek nesne sil (panelin yarıda kalan yüklemesi, kullanıcı silme) */
+export async function nesneSil(key: string): Promise<void> {
+  await s3().send(new DeleteObjectCommand({ Bucket: kova(), Key: key }));
+}
+
+
+/**
+ * Bir önek altındaki TÜM nesneleri listele.
+ *
+ * Varyant isimlerini tahmin etmek yerine gerçekten listeliyoruz:
+ * ayarlar değiştiyse eski varyantlar da (örn. 1600px "full" veya
+ * kapatılmış webp fallback) yakalanır. Tahmin etseydik yetim
+ * dosya kalırdı.
+ */
+/**
+ * Anahtarları son değişiklik zamanıyla listeler.
+ * Yetim taramasında yeni yüklenmiş (henüz kaydedilmemiş olabilecek)
+ * dosyaları ayırmak için gerekiyor.
+ */
+export async function listNesneler(
+  prefix: string, max = 1000,
+): Promise<{ key: string; degisti: Date | null }[]> {
+  const out: { key: string; degisti: Date | null }[] = [];
+  let token: string | undefined;
+  do {
+    const res = await s3().send(new ListObjectsV2Command({
+      Bucket: kova(),
+      Prefix: prefix,
+      ContinuationToken: token,
+      MaxKeys: Math.min(1000, max - out.length),
+    }));
+    for (const o of res.Contents ?? []) {
+      if (o.Key) out.push({ key: o.Key, degisti: o.LastModified ?? null });
+    }
+    token = res.IsTruncated ? res.NextContinuationToken : undefined;
+  } while (token && out.length < max);
+  return out;
+}
+
+/**
+ * Kaldığı yerden listeleme: `sonraki` anahtarından SONRAKİ nesneler.
+ *
+ * ⚠ YETİM TARAMASI İÇİN. Eski tarama her gün `media/` önekini baştan
+ *   50 bin nesne listeliyordu; büyük depoda hep aynı ilk 50 bine
+ *   bakıp yeni klasörlere hiç ulaşamıyordu. İmleç veritabanında
+ *   (`depo_tarama`) tutuluyor; her çalışma kaldığı yerden sürüyor.
+ * ⚠ `bitti`: önekin sonuna gelindi (tur tamam, imleç başa döner).
+ */
+export async function listNesnelerSayfa(
+  prefix: string, sonraki: string | undefined, max = 20_000,
+): Promise<{ nesneler: { key: string; degisti: Date | null }[]; sonAnahtar: string | null; bitti: boolean }> {
+  const nesneler: { key: string; degisti: Date | null }[] = [];
+  let token: string | undefined;
+  let bitti = false;
+  do {
+    const res = await s3().send(new ListObjectsV2Command({
+      Bucket: kova(),
+      Prefix: prefix,
+      ContinuationToken: token,
+      StartAfter: token ? undefined : (sonraki || undefined),
+      MaxKeys: Math.min(1000, max - nesneler.length),
+    }));
+    for (const o of res.Contents ?? []) {
+      if (o.Key) nesneler.push({ key: o.Key, degisti: o.LastModified ?? null });
+    }
+    token = res.IsTruncated ? res.NextContinuationToken : undefined;
+    if (!res.IsTruncated) bitti = true;
+  } while (token && nesneler.length < max);
+  return { nesneler, sonAnahtar: nesneler.at(-1)?.key ?? null, bitti };
+}
+
+export async function listKeys(prefix: string, max = 1000): Promise<string[]> {
+  const keys: string[] = [];
+  let token: string | undefined;
+
+  do {
+    const res = await s3().send(new ListObjectsV2Command({
+      Bucket: kova(),
+      Prefix: prefix,
+      ContinuationToken: token,
+      MaxKeys: Math.min(1000, max - keys.length),
+    }));
+    for (const o of res.Contents ?? []) if (o.Key) keys.push(o.Key);
+    token = res.IsTruncated ? res.NextContinuationToken : undefined;
+  } while (token && keys.length < max);
+
+  return keys;
+}
+
+/**
+ * Bir anahtarı ya da önek altındaki her şeyi sil.
+ *
+ * ┌─ AVATAR VE EDİTÖR DOSYALARI HİÇ SİLİNMİYORDU ⚠️ ──────────┐
+ * │ Bu fonksiyon yalnızca `media/` altını kabul ediyordu; her │
+ * │ şeyi bir KLASÖR sayıp altını listeliyordu.                 │
+ * │                                                              │
+ * │ Ama iki farklı düzen var:                                   │
+ * │   media/…/KOD/ANAHTAR/  → klasör (bot çıktısı, varyantlar) │
+ * │   avatar/uid/a.jpg      → TEK DOSYA                        │
+ * │   editor/uid/k.jpg      → TEK DOSYA                        │
+ * │                                                              │
+ * │ Silme kuyruğuna giren avatar ve editör anahtarları         │
+ * │ "Sadece media/ altı silinebilir" hatasıyla reddediliyor,   │
+ * │ dosyalar R2'de sonsuza kadar kalıyordu.                     │
+ * │                                                              │
+ * │ ⚠ GÜVENLİK KORUNUYOR. Yalnızca bilinen dört önek kabul     │
+ * │ ediliyor ve en az üç seviye derinlik şartı duruyor —       │
+ * │ hatalı bir çağrı bucket'ın tamamını silemez.                │
+ * └──────────────────────────────────────────────────────────────┘
+ */
+/*
+ * ┌─ ÜÇ ÖNEK KUYRUĞA GİRİYOR AMA HİÇ SİLİNEMİYORDU ⚠️ ─────────┐
+ * │ Liste eskiden şuydu:                                        │
+ * │   ["media/", "avatar/", "editor/", "library/"]               │
+ * │                                                              │
+ * │ Oysa `enqueue_storage_deletion` (SQL) şu önekleri de         │
+ * │ kuyruğa alıyor: `mail/`, `kapak/` — ve yama 171'den sonra   │
+ * │ `reklam/`. Üçü de burada reddediliyordu, yani:               │
+ * │                                                              │
+ * │   · satırlar `storage_deletions` içinde başarısız birikiyor │
+ * │   · `retry_failed_deletions` boşuna yeniden deniyor         │
+ * │   · dosyalar R2'de sonsuza kadar kalıyor                     │
+ * │                                                              │
+ * │ Ölçülerek bulundu: her anahtar biçimi hem SQL kuyruğuna     │
+ * │ verildi hem buradaki kurallardan geçirildi.                  │
+ * └──────────────────────────────────────────────────────────────┘
+ */
+const SILINEBILIR_ONEK = [
+  "media/", "avatar/", "editor/", "library/", "mail/", "kapak/", "reklam/",
+  /*
+   * ⚠ `news/` UNUTULMUŞTU.
+   * Panelden yüklenen haber medyası `admin_medya_yolu`
+   * (kurulum.sql) tarafından `news/YYYY/AA/GG/<haber-id>/...`
+   * altına yazılıyor. Bu önek listede olmadığı için
+   * `deleteByPrefix` her seferinde `UNSAFE_PREFIX` fırlatıyor,
+   * temizlik işçisi o dosyaları HİÇ silemiyordu: haber silinse
+   * bile görseller CDN'de `immutable` önbellekle kalıyor,
+   * `storage_deletions` kuyruğu da kalıcı hatayla şişiyordu.
+   */
+  "news/",
+  /*
+   * ⚠ `konu/` — KONU DOSYALARI (kurulum.sql yama 242).
+   *   Konu arşivi, kişi portresi ve konu kapağı bu önekte
+   *   duruyor. Liste dışında kaldığı sürece `deleteByPrefix`
+   *   UNSAFE_PREFIX fırlatır ve konu silinse bile görseller
+   *   R2'de öksüz kalırdı — `news/` ile aynı tuzak.
+   */
+  "konu/",
+  /*
+   * ⚠ `varlik/` — ALAN GÖRSELLERİ (kurulum.sql yama 276, bölüm 11).
+   *   Logo, site simgesi, uygulama görselleri, kaynak logoları, kişi
+   *   fotoğrafları panelden bu öneke yükleniyor. Alan değişince ya da
+   *   kayıt silinince eski dosya kuyruğa düşüyor; önek listede
+   *   olmasaydı her biri UNSAFE_PREFIX ile kalıcı hataya düşerdi.
+   */
+  "varlik/",
+];
+
+/** Klasör düzeni yalnızca bot çıktısında var */
+const KLASOR_ONEK = "media/";
+
+/*
+ * Tek dosya anahtarının son bölümü uzantılı olmalı.
+ * `reklam/banner.jpg` geçer, `reklam/` ya da `reklam/altklasor`
+ * geçmez — çıplak bir önekle klasörün tamamı silinemesin.
+ */
+const DOSYA_ADI = /\.[A-Za-z0-9]{2,5}$/;
+
+/**
+ * ⚠ `silinenler` VERİLİRSE SİLİNEN ANAHTARLAR İÇİNE EKLENİYOR:
+ *   temizleyici onları CDN önbelleğinden de siliyor (bkz. cdn.ts).
+ */
+export async function deleteByPrefix(prefix: string, silinenler?: string[]): Promise<number> {
+  const clean = prefix.replace(/^\/+|\/+$/g, "");
+  const bolumler = clean.split("/");
+  const sonBolum = bolumler[bolumler.length - 1] ?? "";
+
+  /* ⚠ `.`/`..` bölümü ve ters eğik çizgi yok: depolama ucu anahtarı normalize ederse üst klasöre çıkılmasın */
+  if (clean.length < 8 || bolumler.some((b) => b === "." || b === "..") || clean.includes("\\")) {
+    throw new BotError(`Tehlikeli silme öneki reddedildi: "${prefix}"`, {
+      kind: "media_upload", retryable: false, code: "UNSAFE_PREFIX",
+    });
+  }
+  if (!SILINEBILIR_ONEK.some((o) => clean.startsWith(o))) {
+    throw new BotError(
+      `Bu önek silinemez: "${prefix}" (izinli: ${SILINEBILIR_ONEK.join(", ")})`,
+      { kind: "media_upload", retryable: false, code: "UNSAFE_PREFIX" },
+    );
+  }
+
+  /*
+   * ⚠ DERİNLİK ŞARTI ARTIK TÜRE GÖRE.
+   *
+   * Eskiden koşulsuz "en az 3 bölüm" isteniyordu. O kural
+   * `media/YYYY/AA/GG/{id}/` klasörleri için doğru ama
+   * `library/abc-logo.png`, `kapak/abc.jpg`, `reklam/abc.jpg`
+   * gibi İKİ bölümlü tek dosya anahtarlarını da reddediyordu —
+   * dosyalar bu yüzden hiç silinmiyordu.
+   *
+   * Koruma zayıflamıyor, yalnızca doğru yere taşınıyor:
+   *   · klasör silme (`media/`) → en az 5 bölüm (aşağıya bakın)
+   *   · tek dosya             → en az 2 bölüm VE uzantılı ad
+   *
+   * Böylece `media/` ya da `reklam/` gibi çıplak bir önek yine
+   * reddediliyor ve hatalı bir çağrı klasörü boşaltamıyor.
+   */
+  /*
+   * ┌─ HABER KLASÖRÜ DE KLASÖR SAYILIYOR ⚠️ ─────────────────────┐
+   * │ Haber silinince artık tek tek dosya değil, KLASÖRÜN        │
+   * │ kendisi kuyruğa giriyor (kurulum.sql YAMA 271):             │
+   * │     news/2026/11/18/<haber-id>/                              │
+   * │ Sebebi: varyantlar kardeş dosya                              │
+   * │ (`a1b2.avif` yanında `a1b2-card.webp`), yani dosya          │
+   * │ anahtarını önek olarak kullanmak türevleri YAKALAMIYORDU —  │
+   * │ haber silinse bile görseller R2'de kalıyordu.                │
+   * │                                                               │
+   * │ Buraya girmeden önce bu yol `DOSYA_ADI` sınavına takılıp    │
+   * │ UNSAFE_PREFIX fırlatıyordu: son bölüm bir haber kimliği,    │
+   * │ uzantısı yok.                                                 │
+   * │                                                               │
+   * │ ⚠ DERİNLİK ŞARTI SERT: `news/` ya da `news/2026/` gibi bir │
+   * │   önek hâlâ reddediliyor. En az beş bölüm demek             │
+   * │   "yıl/ay/gün/haber" demek — tek bir haberin klasörü.       │
+   * └───────────────────────────────────────────────────────────────┘
+   */
+  const klasorSilme =
+    clean.startsWith(KLASOR_ONEK) ||
+    (/^(news|konu)\//.test(clean) && prefix.trimEnd().endsWith("/"));
+
+  /*
+   * ⚠ BOT KLASÖRÜ EN AZ 5 BÖLÜM (genel kontrol). Bugünkü düzen
+   *   `media/YYYY/MM/DD/KOD/ANAHTAR` (6), eskisi `media/YYYY/MM/DD/<id>`
+   *   (5). Eşik 3 iken kuyruğa bozuk bir `media/2026/01` anahtarı
+   *   girse o ayın BÜTÜN medyası silinirdi; 5 ile en çok tek bir
+   *   haberin klasörü.
+   */
+  if (klasorSilme) {
+    const enAz = 5;
+    if (bolumler.length < enAz) {
+      throw new BotError(
+        `Klasör silme en az ${enAz} bölüm ister: "${prefix}"`,
+        { kind: "media_upload", retryable: false, code: "UNSAFE_PREFIX" },
+      );
+    }
+  } else if (bolumler.length < 2 || !DOSYA_ADI.test(sonBolum)) {
+    throw new BotError(
+      `Tek dosya anahtarı uzantılı olmalı: "${prefix}"`,
+      { kind: "media_upload", retryable: false, code: "UNSAFE_PREFIX" },
+    );
+  }
+
+  /*
+   * ⚠ TEK DOSYA MI, KLASÖR MÜ?
+   *
+   * `media/` altı klasör: bir haberin thumb/card/full varyantları
+   * aynı klasörde. `avatar/`, `editor/` ve `library/` ise tek
+   * dosya; altını listelemek boş dönerdi ve dosya hiç silinmezdi.
+   *
+   * ⚠ KARAR YUKARIDAKİ `klasorSilme` İLE AYNI OLMAK ZORUNDA.
+   *   Burada yeniden `startsWith(KLASOR_ONEK)` yazılıydı: haber
+   *   klasörü yukarıda klasör sayılıp doğrulamayı geçiyor, sonra
+   *   burada TEK DOSYA sanılıp `news/.../<id>` adında var olmayan
+   *   bir nesne siliniyordu — hiçbir şey silinmeden "1 dosya
+   *   silindi" raporlanırdı.
+   */
+  if (!klasorSilme) {
+    await s3().send(new DeleteObjectsCommand({
+      Bucket: kova(),
+      Delete: { Objects: [{ Key: clean }], Quiet: true },
+    }));
+    silinenler?.push(clean);
+    return 1;
+  }
+
+  /* Klasörde 1000+ dosya olsa da hepsi (bir haberin klasörü bunu aşmaz; sınır güvenlik için) */
+  const keys = await listKeys(`${clean}/`, 10_000);
+  if (keys.length === 0) return 0;
+
+  let deleted = 0;
+  // DeleteObjects tek seferde en fazla 1000 anahtar alır
+  for (let i = 0; i < keys.length; i += 1000) {
+    const batch = keys.slice(i, i + 1000);
+    const res = await s3().send(new DeleteObjectsCommand({
+      Bucket: kova(),
+      Delete: { Objects: batch.map((Key) => ({ Key })), Quiet: true },
+    }));
+    deleted += batch.length - (res.Errors?.length ?? 0);
+    if (silinenler) {
+      const hatali = new Set((res.Errors ?? []).map((e) => e.Key));
+      for (const k of batch) if (!hatali.has(k)) silinenler.push(k);
+    }
+    if (res.Errors?.length) {
+      log.warn("Bazı nesneler silinemedi", {
+        prefix: clean, hata: res.Errors.length,
+        ornek: res.Errors[0]?.Message,
+      });
+    }
+  }
+
+  log.debug("Depolama öneki silindi", { prefix: clean, dosya: deleted });
+  return deleted;
+}

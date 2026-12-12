@@ -1,0 +1,30 @@
+{
+  "name": "kuzeybati-mail",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Kuzeybatı Haber — kimlik API'si (şifre, giriş kodu, web bağlantısı; posta yalnız kuyruğa)",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "node --experimental-strip-types src/index.ts",
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx src/test-kuyruk.ts && tsx src/test-web.ts",
+    "test:web": "tsx src/test-web.ts"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^22.5.0",
+    "eslint": "^9.39.5",
+    "tsx": "^4.23.12",
+    "typescript": "^5.5.4",
+    "typescript-eslint": "^8.72.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,293 @@
+"use client";
+/**
+ * HABER YAZMA (prototip NewsComposer): taslak kimliği, medya yükleme (R2,
+ * imzalı adres /api/yukleme), kayıt (admin_haber_kaydet / yazar_haber_kaydet),
+ * vitrin ve bildirim (yayından sonra, ayrı uçlarla), yapay zekâ çevirisi
+ * (ai_anlik_*: anahtar panele gelmez, isi bot yapar), düzenleme için yükleme.
+ * Eski panelin (components/admin/haber-ekle) kurallarıyla aynı.
+ */
+import { konumlarOku } from "@/lib/konum";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { r2Yukle } from "@/lib/upload";
+import { videoKaresi } from "@/lib/video-kare";
+import { blokla, kelimeSayisi } from "@/components/admin/haber-ekle/ortak";
+import { medyaAdres, rpc } from "../canli";
+
+export const GORSEL_MB = 25;
+export const VIDEO_MB = 500;
+
+/** prototip dil adı ↔ site dil kodu */
+export const DIL_KOD: Record<string, string> = {
+  "Türkçe": "tr", English: "en", Deutsch: "de", "العربية": "ar", "Français": "fr", "Русский": "ru",
+};
+export const KOD_DIL: Record<string, string> = Object.fromEntries(Object.entries(DIL_KOD).map(([k, v]) => [v, k]));
+
+export type Sehir = { id: string; name: string; plate_code: number | null; is_domestic: boolean };
+export type MedyaOge = {
+  id: string; kind: "image" | "video" | "audio"; name: string; size: number; cap: string;
+  src: string; url: string; poster: string; yukleniyor?: boolean;
+};
+
+export { kelimeSayisi };
+
+export async function taslakAc(sb: SupabaseClient): Promise<string> {
+  const v = await rpc<{ id?: string }>(sb, "admin_taslak_ac");
+  if (!v?.id) throw new Error("Taslak açılamadı");
+  return v.id;
+}
+
+export function dosyaSorunu(d: File): string | null {
+  if (d.type.startsWith("image/")) return d.size > GORSEL_MB * 1048576 ? `${d.name}: görsel en fazla ${GORSEL_MB} MB` : null;
+  if (d.type.startsWith("video/")) return d.size > VIDEO_MB * 1048576 ? `${d.name}: video en fazla ${VIDEO_MB} MB` : null;
+  if (d.type.startsWith("audio/")) return `${d.name}: ses dosyası yüklenemez (görsel ya da video yükle)`;
+  return `${d.name}: yalnız görsel ve video`;
+}
+
+/** Dosyayı yükle ve habere bağla (sıra/altyazı kayıtta yazılır) */
+export async function medyaYukle(sb: SupabaseClient, cdn: string, makaleId: string, dosya: File): Promise<MedyaOge> {
+  const video = dosya.type.startsWith("video/");
+  const { key } = await r2Yukle(dosya, "haber", dosya.name, undefined, makaleId);
+  let poster: string | null = null;
+  let sure: number | null = null;
+  if (video) {
+    try {
+      const kare = await videoKaresi(dosya);
+      if (kare) {
+        sure = kare.sure;
+        poster = (await r2Yukle(kare.dosya, "haber", dosya.name.replace(/\.[^.]+$/, "") + "-kapak.jpg", undefined, makaleId)).key;
+      }
+    } catch { /* kapaksız da yüklenir */ }
+  }
+  const m = await rpc<any>(sb, "admin_medya_ekle", {
+    p: {
+      article_id: makaleId, type: video ? "video" : "image", storage_key: key, poster_key: poster,
+      duration_sec: sure ? String(Math.round(sure)) : null, bytes: String(dosya.size),
+    },
+  });
+  return {
+    id: String(m.id), kind: video ? "video" : "image", name: dosya.name, size: dosya.size, cap: "",
+    src: video ? "" : medyaAdres(cdn, key), url: video ? medyaAdres(cdn, key) : "",
+    poster: poster ? medyaAdres(cdn, poster) : "",
+  };
+}
+
+export function medyaSil(sb: SupabaseClient, id: string | null | undefined): void {
+  if (!id || id.startsWith("yerel") || id.startsWith("yukleniyor")) return;
+  void sb.rpc("admin_medya_sil", { p_id: id });
+}
+
+/** Düzenleme: haberin bütün alanları prototip formuna */
+export async function haberAc(sb: SupabaseClient, cdn: string, id: string, sehirler: Sehir[]) {
+  const [d, konumHam] = await Promise.all([
+    rpc<any>(sb, "admin_haber_detay", { p_id: id }),
+    /* yama 317: haberin konumları (birincil önce); okunamazsa boş — haber yine açılır */
+    sb.rpc("haber_konumlari_getir", { p_haber: id }).then((r) => (r.error ? [] : r.data), () => []),
+  ]);
+  const h = d?.haber ?? {};
+  const medya = ((d?.medya ?? []) as any[]).slice().sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0));
+  const kapak = medya.find((m) => m.id === h.cover_media_id) ?? null;
+  const diger = medya.filter((m) => m.id !== h.cover_media_id);
+  const tr: Record<string, { title: string; spot: string; body: string; ai?: boolean }> = {};
+  for (const c of (d?.ceviriler ?? []) as any[]) {
+    const ad = KOD_DIL[c.locale];
+    if (ad && c.baslik) tr[ad] = { title: c.baslik, spot: c.ozet ?? "", body: c.icerik ?? "" };
+  }
+  const sehir = sehirler.find((s) => s.id === h.city_id);
+  const ai = d?.ai ?? {};
+  return {
+    id: String(h.id ?? id), topic: h.category_id ?? "", title: h.title ?? "", spot: h.summary ?? "",
+    body: String(h.body_text ?? "").trim(), tags: Array.isArray(h.tags) ? h.tags : [],
+    coverId: kapak?.id ?? "", cover: kapak ? medyaAdres(cdn, kapak.variants?.lg ?? kapak.variants?.md ?? kapak.storage_key) : "",
+    caption: kapak?.caption ?? "",
+    media: diger.map((m): MedyaOge => ({
+      id: String(m.id), kind: m.type === "video" ? "video" : "image",
+      name: m.caption || String(m.storage_key ?? "").split("/").pop() || "dosya", size: 0, cap: m.caption ?? "",
+      src: m.type === "image" ? medyaAdres(cdn, m.variants?.md ?? m.storage_key) : "",
+      url: m.type === "video" ? medyaAdres(cdn, m.storage_key) : "", poster: medyaAdres(cdn, m.poster_key),
+    })),
+    by: h.author_id ? "author" : h.source_id ? "agency" : "author",
+    author: h.author_id ?? "", agency: h.source_id ?? "",
+    breaking: !!h.son_dakika, allowComments: h.yorum_acik !== false,
+    showcase: h.sabit_sira !== null && h.sabit_sira !== undefined, scMode: h.sabit_bitis ? "date" : "none",
+    showcaseUntil: h.sabit_bitis ? String(h.sabit_bitis).slice(0, 16) : "",
+    kids: ai.cocuk_guvenli === false ? "no" : "yes",
+    kidsReason: Array.isArray(ai.guvenlik_sebepleri) ? ai.guvenlik_sebepleri.join(", ") : "",
+    loc: sehir && !sehir.is_domestic ? "abroad" : "tr",
+    city: sehir?.is_domestic ? sehir.name : "", country: sehir && !sehir.is_domestic ? sehir.name : "", abroadCity: "",
+    konumlar: konumlarOku(konumHam), konumDegisti: false,
+    when: h.published_at && new Date(h.published_at).getTime() > Date.now() ? "later" : "now",
+    date: h.published_at ? String(h.published_at).slice(0, 16) : "",
+    status: h.status === "published" ? (h.published_at && new Date(h.published_at).getTime() > Date.now() ? "Planlandı" : "Yayında")
+      : h.status === "pending_review" ? "Onay bekliyor" : h.status === "rejected" ? "Reddedildi" : "Taslak",
+    dbStatus: h.status, publishedAt: h.published_at ?? null, tr,
+  };
+}
+
+/** Yerel saat ("2026-12-05T14:30") → ISO */
+const iso = (v: string) => { const d = new Date(v); return Number.isNaN(d.getTime()) ? null : d.toISOString(); };
+
+export type KayitTuru = "taslak" | "yayin" | "guncelle";
+
+/**
+ * Kaydet. Yönetici: admin_haber_kaydet (durum ve zaman belirtir);
+ * yazar: yazar_haber_kaydet (islem: taslak | gonder | yayinla).
+ * yama 315: haber.yaz'ı tam olup haber.yayinla'sı olmayan (`yayinlar: false`) yönetici kaydıyla
+ * yalnız taslak ya da onaya gönderir; zaman ve son dakika göndermez (sunucu da reddeder).
+ * Dönüş: haber kimliği ve son durum.
+ */
+export async function haberKaydet(sb: SupabaseClient, f: any, o: {
+  yonetici: boolean; yayinlar?: boolean; tur: KayitTuru; dogrudan?: boolean;
+}): Promise<{ id: string; durum: "yayinda" | "planli" | "onayda" | "taslak" | "guncellendi" }> {
+  const id: string = f.id || (await taslakAc(sb));
+  const medya = [
+    ...(f.coverId ? [{ id: f.coverId, sort_order: 0, caption: String(f.caption ?? "").trim() || null, credit: null }] : []),
+    ...((f.media ?? []) as MedyaOge[]).filter((m) => m.id && !m.yukleniyor)
+      .map((m, i) => ({ id: m.id, sort_order: i + 1, caption: String(m.cap ?? "").trim() || null, credit: null })),
+  ];
+  const ceviriler = Object.entries((f.tr ?? {}) as Record<string, any>)
+    .map(([ad, c]) => ({ locale: DIL_KOD[ad], baslik: String(c?.title ?? "").trim(), ozet: String(c?.spot ?? "").trim(), icerik: String(c?.body ?? "").trim() }))
+    .filter((c) => c.locale && c.locale !== "tr" && (c.baslik || c.ozet));
+  const ortak = {
+    id, title: String(f.title ?? "").trim(), summary: String(f.spot ?? "").trim() || null, body: blokla(String(f.body ?? "")),
+    /* 30r (tek yapı): city_id GÖNDERİLMEZ — sunucu birincil konumdan türetir (admin_haber_konumlari_yaz) */
+    yorum_acik: f.allowComments !== false, category_id: f.topic || null,
+    tags: f.tags ?? [], cover_media_id: f.coverId || null, medya, ceviriler,
+  };
+  if (o.yonetici && o.yayinlar === false) {
+    await rpc(sb, "admin_haber_kaydet", {
+      p: {
+        ...ortak,
+        ...(o.tur === "taslak" ? { status: "draft" } : o.tur === "yayin" ? { status: "pending_review" } : {}),
+        source_id: f.by === "agency" ? f.agency || null : null,
+        author_id: f.by === "agency" ? null : f.author || null,
+        byline: null,
+        ...(f.kids === "no" ? { ai: { cocuk_guvenli: false, guvenlik_sebepleri: [String(f.kidsReason ?? "").trim()] } } : {}),
+      },
+    });
+    if (o.tur === "taslak") return { id, durum: "taslak" };
+    if (o.tur === "guncelle") return { id, durum: "guncellendi" };
+    return { id, durum: "onayda" };
+  }
+  if (o.yonetici) {
+    let status: string | undefined;
+    let zaman: string | null | undefined;
+    if (o.tur === "taslak") { status = "draft"; zaman = null; }
+    if (o.tur === "yayin") {
+      status = "published";
+      zaman = f.when === "later" && f.date ? iso(f.date) : new Date().toISOString();
+    }
+    if (o.tur === "guncelle" && f.dbStatus === "published" && f.when === "later" && f.date) zaman = iso(f.date);
+    await rpc(sb, "admin_haber_kaydet", {
+      p: {
+        ...ortak,
+        ...(status ? { status } : {}),
+        ...(zaman !== undefined ? { published_at: zaman } : {}),
+        son_dakika: !!f.breaking,
+        source_id: f.by === "agency" ? f.agency || null : null,
+        author_id: f.by === "agency" ? null : f.author || null,
+        byline: null,
+        ...(f.kids === "no" ? { ai: { cocuk_guvenli: false, guvenlik_sebepleri: [String(f.kidsReason ?? "").trim()] } } : {}),
+      },
+    });
+    if (o.tur === "taslak") return { id, durum: "taslak" };
+    if (o.tur === "guncelle") return { id, durum: "guncellendi" };
+    return { id, durum: zaman && new Date(zaman).getTime() > Date.now() + 30_000 ? "planli" : "yayinda" };
+  }
+  /* yazar: güncelleme taslakta taslak kalır; yayındaki/bekleyen haberde onaya gider (sunucu bekleyen sürüm açar) */
+  const islem = o.tur === "taslak" || (o.tur === "guncelle" && (f.dbStatus ?? "draft") === "draft") ? "taslak"
+    : o.dogrudan ? "yayinla" : "gonder";
+  await rpc(sb, "yazar_haber_kaydet", { p: { ...ortak, islem } });
+  if (o.tur === "taslak") return { id, durum: "taslak" };
+  if (o.tur === "guncelle") return { id, durum: "guncellendi" };
+  return { id, durum: o.dogrudan ? "yayinda" : "onayda" };
+}
+
+/** Vitrin ve bildirim (yönetici): haber kaydedildikten sonra */
+/** Bildirim kitlesi (sunucu biçimi: kategori/sehir kimlikleri, platform) */
+function kitleYap(f: any, sehirler: Sehir[]): Record<string, unknown> {
+  const kitle: Record<string, unknown> = {};
+  const ad = (x: string) => x.toLocaleLowerCase("tr");
+  if (f.pushAud === "cat") kitle.kategori = (f.pushCats ?? [f.topic]).filter(Boolean);
+  if (f.pushAud === "city") {
+    /* yama 316: bulunamayan şehir sessizce düşmez — boş kalan şehir listesi "herkes" demekti */
+    const adlar = ((f.pushCities ?? [f.city]).filter(Boolean) as string[]);
+    const bul = (n: string) => sehirler.find((s) => s.is_domestic && ad(s.name) === ad(n));
+    const yok = adlar.filter((n) => !bul(n));
+    if (!adlar.length || yok.length) throw new Error(yok.length ? `Şehir bulunamadı: ${yok.join(", ")}` : "Bildirim için şehir seçilmedi");
+    kitle.sehir = adlar.map((n) => bul(n)!.id);
+  }
+  const pl = (f.pushPlats ?? ["ios", "android", "web"]) as string[];
+  if (pl.length < 3) kitle.platform = pl;
+  return kitle;
+}
+
+export async function yayinSonrasi(sb: SupabaseClient, id: string, f: any, gecmis: boolean, sehirler: Sehir[]): Promise<string[]> {
+  const hatalar: string[] = [];
+  if (f.showcase) {
+    try {
+      const liste = (await rpc<Array<{ id: string; sira: number }>>(sb, "admin_sabit_liste")) ?? [];
+      const var_ = liste.find((x) => x.id === id);
+      const sira = var_ ? var_.sira : (liste.length ? Math.max(...liste.map((x) => Number(x.sira) || 0)) + 1 : 1);
+      await rpc(sb, "admin_sabit_ayarla", {
+        p_id: id, p_sira: sira,
+        p_bitis: f.scMode === "date" && f.showcaseUntil ? iso(f.showcaseUntil) : null,
+      });
+    } catch (e) { hatalar.push("Vitrin: " + (e instanceof Error ? e.message : String(e))); }
+  }
+  if (f.push && !f.breaking && !gecmis) {
+    try {
+      const kitle = kitleYap(f, sehirler);
+      await rpc(sb, "admin_haber_bildirim_gonder", {
+        p_article_id: id,
+        p: { baslik: String(f.pushTitle ?? "").trim() || null, metin: String(f.pushBody ?? "").trim() || null, kitle },
+      });
+    } catch (e) { hatalar.push("Bildirim: " + (e instanceof Error ? e.message : String(e))); }
+  }
+  return hatalar;
+}
+
+/** Yapay zekâ yetenekleri (çeviri açık mı, hangi diller) */
+export async function aiYetenek(sb: SupabaseClient): Promise<{ ai: boolean; duraklatildi: boolean; ceviri: boolean; diller: string[] }> {
+  try {
+    const v = await rpc<any>(sb, "ai_anlik_yetenek");
+    return { ai: !!v?.ai, duraklatildi: !!v?.duraklatildi, ceviri: !!v?.ceviri, diller: v?.diller ?? [] };
+  } catch {
+    return { ai: false, duraklatildi: false, ceviri: false, diller: [] };
+  }
+}
+
+/** Yapay zekâ çevirisi: iş açılır, bot sağlayıcıya gönderir, sonuç beklenir (en çok 4 dk) */
+export async function aiCevir(sb: SupabaseClient, f: any, dilAd: string, iptal: () => boolean) {
+  const kod = DIL_KOD[dilAd];
+  const isNo = Number(await rpc(sb, "ai_anlik_baslat", {
+    p_tur: "ceviri",
+    p_girdi: { baslik: f.title, ozet: f.spot, metin: f.body, diller: [kod], article_id: f.id || null },
+  }));
+  const son = Date.now() + 4 * 60_000;
+  while (Date.now() < son) {
+    await new Promise((r) => setTimeout(r, 1500));
+    if (iptal()) { void sb.rpc("ai_anlik_iptal", { p_id: isNo }); return null; }
+    const d = await rpc<any>(sb, "ai_anlik_durum", { p_id: isNo });
+    if (d?.durum === "tamam") {
+      const c = d?.sonuc?.ceviriler?.[kod];
+      if (!c) throw new Error("Çeviri boş döndü");
+      return { title: String(c.baslik ?? ""), spot: String(c.ozet ?? ""), body: String(c.icerik ?? "") };
+    }
+    if (d?.durum === "hata" || d?.durum === "iptal") {
+      throw new Error(d?.hata === "zaman_asimi" ? "Yapay zekâ işi zamanında başlamadı; tekrar dene." : (d?.hata ?? "Yapay zekâ isteği başarısız oldu."));
+    }
+  }
+  void sb.rpc("ai_anlik_iptal", { p_id: isNo });
+  throw new Error("Çeviri zaman aşımına uğradı");
+}
+
+/** Bildirim kitlesi önizlemesi (ulaşacak cihaz sayısı) */
+export async function kitleOnizle(sb: SupabaseClient, f: any, sehirler: Sehir[]): Promise<number | null> {
+  try {
+    const v = await rpc<any>(sb, "admin_bildirim_onizleme", { p_kitle: kitleYap(f, sehirler), p_gun_tavani: null });
+    const n = Number(v?.hedef ?? v?.toplam ?? NaN);
+    return Number.isFinite(n) ? n : null;
+  } catch {
+    return null;
+  }
+}

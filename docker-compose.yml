@@ -1,0 +1,93 @@
+# =============================================================
+#  YÖNETİM KONTEYNERİ (30m) — Dokploy Compose
+#
+#  Dokploy'da üç konteyner: Supabase · web · bu.
+#  Bu konteynerde üç süreç (calistir/yonetici.mjs):
+#    panel   :3000  yönetim paneli (alan adı buna bağlanır)
+#    bot     :8080  haber-bot işçileri (yalnız konteyner içi)
+#    kimlik  :8081  kimlik ve posta API'si (yalnız iç ağ; web çağırır)
+#
+#  ORTAM DEĞİŞKENİ YOK (30m): ilk açılışta panel kurulum ekranı açar
+#  (kod Dokploy loglarında). Supabase bilgisi ve kasa anahtarı "veri"
+#  volume'ünde; diğer bütün ayarlar panelde. Süreçler ayrı kullanıcılarla
+#  çalışır (panel servis anahtarını ve kasa anahtarını göremez).
+#
+#  KAYNAK BÜTÇESİ (8 vCPU / 32 GB paylaşımlı sunucu): eski bot 4 CPU /
+#  5 GB + panel. Toplam 4.5 CPU / 6 GB. Bot düşük öncelikte (nice 10):
+#  video dönüştürmesi çekirdekleri doldursa da panel yanıt veriyor.
+#  Bu limitleri KALDIRMA — tek video dönüştürmesi 8 çekirdeği
+#  doldurup bütün sunucuyu kilitleyebilir.
+# =============================================================
+
+services:
+  yonetim:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    # 30m: ORTAM DEĞİŞKENİ GEREKMİYOR. Supabase bilgisi ilk açılıştaki kurulum
+    # ekranından girilir ve "veri" volume'ünde durur; geri kalan her ayar panelde.
+    # Eski kurulumdan gelen .env varsa ilk açılışta bir kez diske/panele taşınır
+    # (dosya yoksa da sorun değil: required: false).
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: production
+    expose:
+      - "3000"
+      - "8081"
+    # Geçici medya dosyaları ve süreç logları AYRI volume'lerde.
+    # Host /tmp'ine yazılmıyor: bir hata diski doldurursa Supabase de
+    # yazamaz hale gelirdi.
+    volumes:
+      # ⚠ VERİ: Supabase bağlantısı ve kasa anahtarı. SİLMEYİN; yedekleyin.
+      #   Kaybolursa kurulum ekranı yeniden açılır ve panelde girilen
+      #   anahtarlar (kasa) yeniden girilir. Haberler ve veritabanı etkilenmez.
+      - type: volume
+        source: veri
+        target: /app/veri
+      - type: volume
+        source: bot-tmp
+        target: /tmp/haberbot
+      - type: volume
+        source: loglar
+        target: /app/loglar
+    networks:
+      dokploy-network:
+        # Web sunucusu kimlik API'sine (ve 30m'den beri ayarlarına) bu adla
+        # ulaşır: http://kuzeybati-kimlik:8081. Web'de ortam değişkeni yok;
+        # adres web'in kodunda öntanımlı.
+        aliases:
+          - kuzeybati-kimlik
+    deploy:
+      resources:
+        limits:
+          cpus: "4.5"
+          memory: 6G
+        reservations:
+          cpus: "0.5"
+          memory: 768M
+    # Yarım kalan video dönüştürmesi ve posta gönderimi bitsin diye uzun.
+    # Yönetici süreçlere 55 sn tanıyor; üstüne pay.
+    stop_grace_period: 75s
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+    security_opt:
+      - no-new-privileges:true
+    ulimits:
+      nofile:
+        soft: 4096
+        hard: 8192
+
+volumes:
+  veri:
+  bot-tmp:
+  loglar:
+
+networks:
+  dokploy-network:
+    external: true

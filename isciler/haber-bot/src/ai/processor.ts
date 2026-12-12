@@ -1,0 +1,575 @@
+import { log } from "../lib/logger.js";
+import { BotError, isRetryable, isCritical, errorCode } from "../lib/errors.js";
+import { mapLimit } from "../lib/rate-limit.js";
+import type { AiDb, AiJob, AiSettings, AiPrompt, AiModelPrice, AiAlan } from "./db.js";
+import type { AiZinciri } from "./llm/zincir.js";
+
+/** Model fiyatı (önbellekli; bilinmeyen model → null, maliyet 0) */
+export type FiyatBul = (model: string) => Promise<AiModelPrice | null>;
+
+export interface AnalizYanit {
+  ozet?: string;
+  onem_puani?: number;
+  onem_gerekce?: string;
+  cocuk_guvenli?: boolean;
+  guvenlik_sebepleri?: string[];
+  instagram?: string;
+  /* Panelden tanımlanan alanlar da aynı nesnede gelir */
+  [k: string]: unknown;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   PANELDEN TANIMLANAN EK ALANLAR
+
+   ┌─ ÇEKİRDEK ALANLAR KODDA, GERİSİ VERİTABANINDA ⚠️ ───────────┐
+   │ Özet, önem, çocuk güvenliği ve sosyal medya başlığı         │
+   │ `article_ai` tablosunun kendi sütunları — kodda sabit.      │
+   │                                                              │
+   │ Bunların dışındaki her alan (anahtar kelimeler, duygu,      │
+   │ etiketler, X başlığı…) panelden tanımlanıyor ve             │
+   │ `article_ai.ekstra` içine jsonb olarak yazılıyor.           │
+   │                                                              │
+   │ ⚠ ÖNCEKİ SÜRÜM BUNLARI HİÇ İSTEMİYORDU: prompt'a şema      │
+   │   gömülmüyordu, yanıttan okunmuyordu, `ekstra` hiç          │
+   │   gönderilmiyordu. Panelde "anahtar_kelimeler" alanı        │
+   │   tanımlı ve AKTİF olmasına rağmen hiçbir haberde           │
+   │   üretilmiyordu (ölçüldü).                                   │
+   │                                                              │
+   │ ⚠ ÇEKİRDEK ADLARI EKSTRAYA YAZILMAZ: panelde yanlışlıkla   │
+   │   "ozet" adında bir alan tanımlanırsa sütunu gölgelemesin.  │
+   └──────────────────────────────────────────────────────────────┘
+   ══════════════════════════════════════════════════════════════ */
+
+const CEKIRDEK_ALANLAR = new Set([
+  "ozet", "onem_puani", "onem_gerekce",
+  "cocuk_guvenli", "guvenlik_sebepleri", "instagram",
+  /*
+   * ⚠ `basliklar` DA ÇEKİRDEK.
+   *   Kendi sütunu var (`article_ai.basliklar`). Burada
+   *   olmasaydı, yönetici panelden "basliklar" adında bir ek
+   *   alan tanımladığında model yanıtı `ekstra` içine de
+   *   kopyalanır ve aynı veri iki yerde tutulurdu.
+   */
+  "basliklar",
+]);
+
+/**
+ * Modelin döndürdüğü BAŞLIK ÇEVİRİLERİNİ süzer (Aşama 1).
+ *
+ * ┌─ NEDEN SÜZÜLÜYOR ⚠️ ───────────────────────────────────────┐
+ * │ Ölçülen model davranışları:                                 │
+ * │  • ayarlarda olmayan dil uydurma ("de" ekleme)              │
+ * │  • başlık yerine bir paragraf yazma                         │
+ * │  • boş dize ya da sadece boşluk döndürme                    │
+ * │  • Türkçe başlığı olduğu gibi geri verme                    │
+ * │                                                              │
+ * │ Veritabanı tarafında `ai_temizle_basliklar` aynı süzgeci    │
+ * │ bir kez daha uyguluyor. İkisi birden duruyor çünkü bu       │
+ * │ süzgeç ağdan geçen veriyi küçültüyor, oradaki ise           │
+ * │ veritabanına doğrudan yazan her yolu koruyor.               │
+ * └──────────────────────────────────────────────────────────────┘
+ *
+ * ⚠ TÜRKÇEYLE AYNI OLAN BAŞLIK ATILIR. Model bir dili
+ *   çeviremeyince asıl başlığı geri veriyor; kaydedilirse
+ *   okur "çevrilmiş" sanıp Türkçe görür ve o haber bir daha
+ *   hiç çevrilmez.
+ */
+export function normalizeBasliklar(
+  yanit: Record<string, unknown>, diller: string[], asilBaslik: string,
+): Record<string, string> {
+  const ham = yanit.basliklar;
+  if (!ham || typeof ham !== "object" || Array.isArray(ham)) return {};
+
+  const kaynak = ham as Record<string, unknown>;
+  const asil = asilBaslik.trim().toLocaleLowerCase("tr");
+  const out: Record<string, string> = {};
+
+  for (const dil of diller) {
+    const v = kaynak[dil];
+    if (typeof v !== "string") continue;
+
+    const t = v.replace(/\s+/g, " ").trim();
+    if (!t) continue;
+    /* 300'ü aşan bir "başlık" aslında özettir */
+    if (t.length > 300) continue;
+    if (t.toLocaleLowerCase("tr") === asil) continue;
+
+    out[dil] = t;
+  }
+  return out;
+}
+
+/**
+ * Modelin döndürdüğü ek alanları panel tanımına göre temizler.
+ *
+ * Model kurallara uymayabilir: listeyi string gönderebilir,
+ * sayıyı aralık dışında verebilir, hiç göndermeyebilir.
+ * Tanımsız anahtarlar ATILIR — şişen bir jsonb istemiyoruz.
+ */
+export function normalizeEkstra(
+  yanit: Record<string, unknown>, alanlar: AiAlan[],
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+
+  for (const alan of alanlar) {
+    if (CEKIRDEK_ALANLAR.has(alan.anahtar)) continue;
+    const ham = yanit[alan.anahtar];
+    if (ham === undefined || ham === null) continue;
+
+    if (alan.tip === "metin") {
+      const t = typeof ham === "string" ? ham.trim() : String(ham).trim();
+      if (t) out[alan.anahtar] = t.slice(0, 2000);
+
+    } else if (alan.tip === "sayi") {
+      const n = Number(ham);
+      if (!Number.isFinite(n)) continue;
+      let v = n;
+      if (alan.min_deger !== null) v = Math.max(alan.min_deger, v);
+      if (alan.max_deger !== null) v = Math.min(alan.max_deger, v);
+      out[alan.anahtar] = v;
+
+    } else if (alan.tip === "liste") {
+      /* Model tek değeri düz metin olarak gönderebiliyor */
+      const dizi = Array.isArray(ham)
+        ? ham
+        : typeof ham === "string" && ham.trim()
+          ? ham.split(/[,;]/)
+          : [];
+      const temiz = dizi
+        .map((x) => (typeof x === "string" ? x : String(x)).trim())
+        .filter(Boolean)
+        .map((x) => x.slice(0, 120));
+      /*
+       * Yinelenenleri at — "spor, Spor, spor" tek öğe.
+       *
+       * ⚠ İLK YAZILIŞ KORUNUYOR.
+       *   `new Map(...)` kurulumu aynı anahtarda SON değeri
+       *   tutar: "spor, Spor" girdisinde modelin cümle
+       *   ortasında büyük harfle yazdığı ikinci biçim
+       *   kazanıyordu. Etiketler panelde ve sitede olduğu
+       *   gibi görünüyor; modelin ilk (ve doğru) yazılışı
+       *   korunmalı.
+       *
+       * ⚠ KARŞILAŞTIRMA TÜRKÇE KÜÇÜK HARFLE.
+       *   `toLowerCase()` "İZMİR"i "i̇zmir" yapıyor ve
+       *   "izmir" ile eşleşmiyordu.
+       */
+      const gorulen = new Set<string>();
+      const tekil: string[] = [];
+      for (const x of temiz) {
+        const k = x.toLocaleLowerCase("tr");
+        if (gorulen.has(k)) continue;
+        gorulen.add(k);
+        tekil.push(x);
+      }
+      if (tekil.length > 0) {
+        out[alan.anahtar] = tekil.slice(0, alan.max_oge ?? 20);
+      }
+
+    } else if (alan.tip === "evet_hayir") {
+      if (typeof ham === "boolean") out[alan.anahtar] = ham;
+      else if (typeof ham === "string") {
+        const s = ham.toLowerCase();
+        if (["true", "evet", "yes"].includes(s)) out[alan.anahtar] = true;
+        else if (["false", "hayır", "hayir", "no"].includes(s)) out[alan.anahtar] = false;
+      }
+    }
+  }
+
+  return out;
+}
+
+export type CeviriYanit = Record<string, {
+  baslik?: string; ozet?: string; icerik?: string;
+}>;
+
+export interface PartiSonuc {
+  toplam: number;
+  basarili: number;
+  hata: number;
+  maliyet: number;
+}
+
+/** Şablondaki {{degisken}} yerlerini doldur */
+export function doldur(sablon: string, degerler: Record<string, string>): string {
+  return sablon.replace(/\{\{(\w+)\}\}/g, (_, k) => degerler[k] ?? "");
+}
+
+/**
+ * Şablon değişkenleri — panelin önizlemesiyle (admin_prompt_preview) BİREBİR.
+ *
+ * ⚠ TÜRKÇE VE İNGİLİZCE ADLAR BİRLİKTE.
+ *   Panel {{baslik}}, {{ozet}}, {{govde}} öneriyor; eski varsayılan şablonlar
+ *   {{title}}, {{summary}}, {{body}} kullanıyor. İşçi yalnız İngilizceleri
+ *   dolduruyordu: panelin önerisiyle yazılan şablon önizlemede doğru görünüp
+ *   modele BOŞ başlık ve gövdeyle gidiyordu.
+ */
+export function sablonDegerleri(d: {
+  baslik?: string | null; ozet?: string | null; govde?: string | null;
+  kategori?: string | null; sehir?: string | null; sema?: string | null; diller?: string | null;
+}): Record<string, string> {
+  const v = (x?: string | null) => x ?? "";
+  return {
+    baslik: v(d.baslik), title: v(d.baslik),
+    ozet: v(d.ozet), summary: v(d.ozet),
+    govde: v(d.govde), body: v(d.govde),
+    kategori: v(d.kategori), sehir: v(d.sehir),
+    sema: v(d.sema), diller: v(d.diller),
+  };
+}
+
+/**
+ * Modelin döndürdüğü değerleri temizle ve sınırla.
+ *
+ * Model kurallara uymayabilir: puanı 15 verebilir, güvenlik
+ * alanını string döndürebilir, özeti 3 sayfa yazabilir.
+ * DB'ye yazmadan önce hepsini normalleştiriyoruz.
+ */
+/**
+ * yama 279: başlık önerisi. Tırnak ve satır sonu temizlenir, 300 karakterde
+ * kesilir; boşsa null. Okura gitmez (article_ai.baslik_onerisi; editör uygular).
+ */
+export function normalizeBaslikOnerisi(y: unknown): string | null {
+  const v = (y as { baslik_onerisi?: unknown } | null)?.baslik_onerisi;
+  if (typeof v !== "string") return null;
+  const t = v.replace(/\s+/g, " ").replace(/^["'“”‘’«»\s]+|["'“”‘’«»\s]+$/g, "").trim();
+  return t ? t.slice(0, 300) : null;
+}
+
+export function normalizeAnaliz(y: AnalizYanit): {
+  ozet: string | null; instagram: string | null;
+  onem: number | null; onemGerekce: string | null;
+  cocukGuvenli: boolean | null; sebepler: string[];
+} {
+  const kirp = (v: unknown, max: number): string | null => {
+    if (typeof v !== "string") return null;
+    const t = v.trim();
+    return t ? t.slice(0, max) : null;
+  };
+
+  let onem: number | null = null;
+  if (y.onem_puani !== undefined && y.onem_puani !== null) {
+    const n = Math.round(Number(y.onem_puani));
+    if (Number.isFinite(n)) onem = Math.max(0, Math.min(10, n));
+  }
+
+  // ÜÇ DURUM: model alanı hiç göndermediyse null kalır
+  // (değerlendirilmedi). Varsayılan koymak yanlış sınıflandırma
+  // yapar — false dersek her haber "uygunsuz", true dersek
+  // değerlendirilmemiş haber "güvenli" sayılır.
+  let cocuk: boolean | null = null;
+  if (typeof y.cocuk_guvenli === "boolean") cocuk = y.cocuk_guvenli;
+  else if (typeof y.cocuk_guvenli === "string") {
+    const s = (y.cocuk_guvenli as string).toLowerCase();
+    if (["true", "evet", "yes"].includes(s)) cocuk = true;
+    else if (["false", "hayır", "hayir", "no"].includes(s)) cocuk = false;
+  }
+
+  let sebepler: string[] = [];
+  if (Array.isArray(y.guvenlik_sebepleri)) {
+    sebepler = y.guvenlik_sebepleri
+      .filter((s) => typeof s === "string" && s.trim())
+      .map((s) => String(s).trim().slice(0, 60))
+      .slice(0, 10);
+  } else if (typeof y.guvenlik_sebepleri === "string") {
+    sebepler = [String(y.guvenlik_sebepleri).slice(0, 60)];
+  }
+
+  return {
+    ozet: kirp(y.ozet, 2000),
+    instagram: kirp(y.instagram, 600),
+    onem,
+    onemGerekce: kirp(y.onem_gerekce, 500),
+    cocukGuvenli: cocuk,
+    sebepler,
+  };
+}
+
+/**
+ * Çeviri yanıtının şeması (yama 314): hedef dillerin kendisi — sabit en/ru/ar örneği yeni dilde
+ * (fr, fa…) modeli yanıltıyordu. Şablonda `{{sema}}` varsa oraya, yoksa sistem mesajının sonuna.
+ */
+export function ceviriSemasi(diller: string[]): string {
+  return JSON.stringify(Object.fromEntries(diller.map((d) => [d, { baslik: "", ozet: "", icerik: "" }])));
+}
+
+export function ceviriSistemi(p: { sistem: string; sablon: string }, sistem: string, sema: string): string {
+  return p.sistem.includes("{{sema}}") || p.sablon.includes("{{sema}}")
+    ? sistem
+    : `${sistem}\n\nYanıtı şu JSON şemasında ver (her hedef dil için ayrı anahtar):\n${sema}`;
+}
+
+export function normalizeCeviri(y: CeviriYanit, diller: string[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const d of diller) {
+    const v = y?.[d];
+    if (!v || typeof v !== "object") continue;
+    const baslik = typeof v.baslik === "string" ? v.baslik.trim().slice(0, 300) : "";
+    if (!baslik) continue;    // başlıksız çeviri işe yaramaz
+    out[d] = {
+      baslik,
+      ozet:   typeof v.ozet === "string"   ? v.ozet.trim().slice(0, 4000) : "",
+      icerik: typeof v.icerik === "string" ? v.icerik.trim().slice(0, 60000) : "",
+    };
+  }
+  return out;
+}
+
+export class AiProcessor {
+  constructor(private db: AiDb, private zincir: AiZinciri) {}
+
+  /**
+   * Servis düzeyinde sorun (OpenAI anahtarı reddedildi, kota bitti,
+   * model yok). Ana döngü bunu görünce iş almayı durduruyor, panelde
+   * gösteriyor ve aralıkla yeniden deniyor.
+   */
+  servisSorunu: { kod: string; mesaj: string; at: number } | null = null;
+
+  async processBatch(
+    jobs: AiJob[], s: AiSettings,
+    promptlar: Map<string, AiPrompt>,
+    fiyat: FiyatBul,
+    signal?: AbortSignal,
+    /** Panelden tanımlı ek alanlar + modele gösterilecek şema */
+    alanlar: AiAlan[] = [],
+    sema: string | null = null,
+  ): Promise<PartiSonuc> {
+    const sonuc: PartiSonuc = { toplam: jobs.length, basarili: 0, hata: 0, maliyet: 0 };
+    if (jobs.length === 0) return sonuc;
+
+    const results = await mapLimit(jobs, s.concurrency, async (job) => {
+      if (signal?.aborted) throw new Error("İptal edildi");
+      /* Partide önceki iş anahtar/kota sorunu gördüyse kalanlar modele gitmiyor */
+      if (this.servisSorunu) {
+        await this.db.geriBirak(job.job_id, this.servisSorunu.kod,
+          `Servis sorunu sürüyor: ${this.servisSorunu.mesaj}`);
+        throw new Error("Servis sorunu — iş geri bırakıldı");
+      }
+      return job.kind === "analiz"
+        ? this.analiz(job, s, promptlar.get("analiz")!, fiyat, signal, alanlar, sema)
+        : this.ceviri(job, s, promptlar.get("ceviri")!, fiyat, signal);
+    });
+
+    for (const r of results) {
+      if (r.ok) { sonuc.basarili++; sonuc.maliyet += r.value; }
+      else sonuc.hata++;
+    }
+
+    log.info("Parti tamamlandı", {
+      basarili: sonuc.basarili, hata: sonuc.hata,
+      maliyet: sonuc.maliyet,
+    });
+    return sonuc;
+  }
+
+  private async analiz(
+    job: AiJob, s: AiSettings, p: AiPrompt,
+    fiyat: FiyatBul, signal?: AbortSignal,
+    alanlar: AiAlan[] = [], sema: string | null = null,
+  ): Promise<number> {
+    try {
+      const govde = (job.govde ?? job.ozet ?? "").slice(0, 24000);
+      if (!govde.trim()) {
+        // Metni olmayan habere AI çalıştırmak anlamsız
+        await this.db.failJob(job.job_id, "empty_body",
+          "Haberin metni boş, analiz yapılamaz", null, true);
+        return 0;
+      }
+
+      const degerler = sablonDegerleri({
+        baslik: job.baslik, ozet: job.ozet, govde,
+        kategori: job.kategori, sehir: job.sehir, sema,
+      });
+
+      const r = await this.zincir.jsonCagri<AnalizYanit>("analiz", s, {
+        /*
+         * ⚠ ŞEMA SİSTEM MESAJINA EKLENİYOR.
+         *   Panelden tanımlanan alanları model ancak kendisine
+         *   söylenirse üretir. `{{sema}}` değişkeni şablonda
+         *   varsa oraya, yoksa sistem mesajının sonuna gider —
+         *   eski şablonlar da çalışmaya devam etsin.
+         */
+        sistem: p.sistem.includes("{{sema}}") || p.sablon.includes("{{sema}}") || !sema
+          ? doldur(p.sistem, degerler)
+          : `${doldur(p.sistem, degerler)}\n\nYalnızca şu JSON'u döndür:\n{\n${sema}}`,
+        kullanici: doldur(p.sablon, degerler),
+        temperature: s.temperature,
+        maxTokens: s.max_output_tokens,
+        timeoutSec: s.request_timeout_sec,
+        signal,
+      }, fiyat, (sag, model, ok, rr) => this.db.cagriKaydet(job.job_id, sag, model, ok, rr));
+
+      const n = normalizeAnaliz(r.data);
+      const ekstra = normalizeEkstra(
+        r.data as unknown as Record<string, unknown>, alanlar);
+
+      /*
+       * ⚠ DİLLER AYARDAN, SABİT DEĞİL.
+       *   Panelden dil ekleyen yönetici servisi yeniden
+       *   başlatmadan bir sonraki partide sonucu görür —
+       *   prompt, fiyat ve ek alanlarla aynı mantık.
+       */
+      const basliklar = s.baslik_ceviri_enabled === false
+        ? {}
+        : normalizeBasliklar(
+            r.data as unknown as Record<string, unknown>,
+            s.baslik_dilleri ?? [],
+            job.baslik ?? "");
+
+      await this.db.saveAnaliz({
+        jobId: job.job_id, articleId: job.article_id,
+        ozet: n.ozet, instagram: n.instagram,
+        onem: n.onem, onemGerekce: n.onemGerekce,
+        cocukGuvenli: n.cocukGuvenli, sebepler: n.sebepler,
+        model: r.model, promptVer: p.versiyon,
+        tokensIn: r.tokensIn, tokensOut: r.tokensOut, cost: r.cost, ms: r.ms,
+        ekstra, basliklar,
+        baslikOnerisi: s.baslik_onerisi_enabled === false ? null : normalizeBaslikOnerisi(r.data),
+      });
+
+      log.info("İş tamamlandı", {
+        tur: "analiz", haber: (job.baslik ?? "").slice(0, 40),
+        ekAlan: Object.keys(ekstra).length,
+        baslikDili: Object.keys(basliklar).join(",") || "-",
+        tokenIn: r.tokensIn, tokenOut: r.tokensOut, maliyet: r.cost, ms: r.ms,
+      });
+      return r.cost;
+    } catch (err) {
+      await this.hata(job, err);
+      throw err;
+    }
+  }
+
+  private async ceviri(
+    job: AiJob, s: AiSettings, p: AiPrompt,
+    fiyat: FiyatBul, signal?: AbortSignal,
+  ): Promise<number> {
+    try {
+      /*
+       * ⚠ AYARDAKİ LİSTE DEĞİL, KESİŞİM.
+       *   Sitede kapalı bir dile çeviri üretmek parayı boşa
+       *   harcamak: okur o dili isteyince `dil_yok` alıyor,
+       *   üretilen çeviri hiçbir yerde gösterilemiyor.
+       *   Ayrıntı: AiDb.ceviriDilleri().
+       *
+       * ⚠ OKUMA BAŞARISIZSA ESKİ LİSTEYE DÜŞÜLÜYOR.
+       *   Geçici bir hata yüzünden bütün çeviriyi durdurmak,
+       *   fazladan bir dili çevirmekten daha kötü.
+       */
+      const kesisim = await this.db.ceviriDilleri();
+      const ayarDilleri = kesisim
+        ?? (Array.isArray(s.diller) ? s.diller : []);   // yama 314: hazır dil listesi yok
+
+      /*
+       * ┌─ İŞ TEK DİLSE YALNIZCA O DİL ⚠️ ───────────────────────┐
+       * │ Önceki sürüm `job.locale`ı hiç okumuyor, her çeviri   │
+       * │ işinde ayarlardaki BÜTÜN dilleri çeviriyordu.         │
+       * │                                                        │
+       * │ Okur İngilizce istediğinde Rusça ve Arapça da         │
+       * │ üretiliyordu: üç katı çıktı tokenı, ikisini kimse     │
+       * │ istememişti. Bu sistemden beklenen tam tersiydi —     │
+       * │ "gereksiz token harcamasın".                           │
+       * │                                                        │
+       * │ ⚠ DİL YİNE DE DOĞRULANIYOR: `job.locale` veritabanı   │
+       * │   tarafında `site_settings.enabled_locales`a karşı    │
+       * │   denetleniyor (`haber_ceviri_iste`), burada da       │
+       * │   ayarlardaki dil listesine karşı. İstemciden gelen   │
+       * │   koda iki katmanda da güvenilmiyor.                   │
+       * │                                                        │
+       * │ ⚠ `locale` BOŞSA eski davranış sürüyor: toplu/önceden │
+       * │   çeviri işlerinde bütün diller tek çağrıda üretilir  │
+       * │   — orada tek çağrı üç çağrıdan ucuz.                  │
+       * └────────────────────────────────────────────────────────┘
+       */
+      const diller = job.locale
+        ? (ayarDilleri.includes(job.locale) ? [job.locale] : [])
+        : ayarDilleri;
+
+      if (diller.length === 0) {
+        await this.db.failJob(job.job_id, "dil_kapali",
+          `'${job.locale}' dili ayarlarda açık değil`, null, true);
+        return 0;
+      }
+
+      // Ayara göre: tüm gövde mi, sadece başlık+özet mi.
+      // Gövde ~10 kat token demek; panelden kapatılabilir.
+      const govde = s.ceviri_govde
+        ? (job.govde ?? "").slice(0, 24000)
+        : "";
+
+      const sema = ceviriSemasi(diller);
+      const degerler = sablonDegerleri({
+        baslik: job.baslik, ozet: job.ozet, govde, diller: diller.join(", "), sema,
+      });
+
+      const r = await this.zincir.jsonCagri<CeviriYanit>("ceviri", s, {
+        sistem: ceviriSistemi(p, doldur(p.sistem, degerler), sema),
+        kullanici: doldur(p.sablon, degerler),
+        temperature: s.temperature,
+        maxTokens: s.max_output_tokens,
+        timeoutSec: s.request_timeout_sec,
+        signal,
+      }, fiyat, (sag, model, ok, rr) => this.db.cagriKaydet(job.job_id, sag, model, ok, rr));
+
+      const ceviriler = normalizeCeviri(r.data, diller);
+
+      if (Object.keys(ceviriler).length === 0) {
+        throw new BotError("Model hiçbir dil için geçerli çeviri döndürmedi", {
+          kind: "unknown", retryable: true, code: "no_translation",
+          context: { raw: r.raw.slice(0, 300) },
+        });
+      }
+
+      const n = await this.db.saveCeviri({
+        jobId: job.job_id, articleId: job.article_id, ceviriler,
+        model: r.model, promptVer: p.versiyon,
+        tokensIn: r.tokensIn, tokensOut: r.tokensOut, cost: r.cost, ms: r.ms,
+      });
+
+      log.info("İş tamamlandı", {
+        tur: `çeviri(${n} dil)`, haber: (job.baslik ?? "").slice(0, 40),
+        tokenIn: r.tokensIn, tokenOut: r.tokensOut, maliyet: r.cost, ms: r.ms,
+      });
+      return r.cost;
+    } catch (err) {
+      await this.hata(job, err);
+      throw err;
+    }
+  }
+
+  /**
+   * Hata kaydı.
+   *
+   * İçerik reddi ve benzeri kalıcı hatalar tekrar denenmez —
+   * aynı metin ikinci denemede de reddedilir. Panelde görünür.
+   */
+  private async hata(job: AiJob, err: unknown): Promise<void> {
+    const kod = errorCode(err) ?? "unknown";
+    const mesaj = err instanceof Error ? err.message : String(err);
+    /*
+     * ⚠ ANAHTAR / KOTA / MODEL SORUNU İŞİ YAKMIYOR.
+     *   Önceki sürüm bunları kalıcı hata sayıyordu: yanlış anahtarla
+     *   kapılan her haber bir daha hiç işlenmiyordu. Sorun haberde
+     *   değil serviste; iş geri bırakılıyor, döngü iş almayı durdurup
+     *   anahtar düzelince (yeniden dağıtım ya da kredi) devam ediyor.
+     */
+    const servis = isCritical(err);
+    const kalici = !servis && !isRetryable(err);
+    const ham = (err as { context?: { raw?: string } })?.context?.raw ?? null;
+    if (servis) {
+      this.servisSorunu = { kod, mesaj, at: Date.now() };
+      await this.db.geriBirak(job.job_id, kod, mesaj);
+      log.warn("Servis sorunu — iş geri bırakıldı, deneme hakkı yanmadı", {
+        jobId: job.job_id, tur: job.kind, kod, mesaj: mesaj.slice(0, 200),
+      });
+      return;
+    }
+
+    await this.db.failJob(job.job_id, kod, mesaj, ham, kalici);
+
+    log.warn(kalici ? "İş kalıcı olarak başarısız" : "İş başarısız, tekrar denenecek", {
+      jobId: job.job_id, tur: job.kind, kod,
+      haber: (job.baslik ?? "").slice(0, 40), err,
+    });
+  }
+}

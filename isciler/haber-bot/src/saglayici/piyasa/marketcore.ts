@@ -1,0 +1,184 @@
+/**
+ * MarketCore (kendi sunucunuzda) — MarketCore Belgeleri v1.1 (yama 278).
+ *
+ *   GET /v1/me                                  anahtarın projesi, yetkileri  → sınama
+ *   GET /v1/rates?quote=TRY&assets=USD,EUR,…    kur tablosu (rate, changePct) → kurlar
+ *   GET /v1/rates?quote=TRY&assets=GAU,XAU,…    kıymetli madenler             → madenler
+ *   GET /v1/rates?quote=TRY|USD&assets=BTC,…    kripto TL ve USD              → kripto
+ *   GET /v1/candles/{USDTRY}?resolution=1d&from=… günlük kapanışlar           → seri
+ * Kimlik: `Authorization: Bearer mk_live_…` (gizli anahtar; asla tarayıcıya).
+ * Yanıt: { data, meta }; zaman Unix ms. 429'da Retry-After.
+ * Altın türleri (çeyrek, cumhuriyet…) MarketCore'da yok: o tür
+ * Piyasalar'dan geliyor; ikisi de yoksa uygulama gram altından hesaplar.
+ */
+import type { RateLimiter } from "../../lib/rate-limit.js";
+import { ayarMetin } from "../http.js";
+import type { SaglayiciKaydi, SinamaSonucu } from "../tipler.js";
+import { jsonGetir } from "./ortak.js";
+import type {
+  KriptoVeri, KurlarVeri, MadenlerVeri, PiyasaSaglayici, PiyasaTur, TarihliNokta,
+} from "./tipler.js";
+import { TROY_ONS_GRAM, istanbulGunu, sayi } from "./tipler.js";
+
+export const MC_DOVIZ = [
+  "USD", "EUR", "GBP", "CHF", "JPY", "SAR", "AUD", "CAD", "DKK", "SEK", "NOK",
+  "KWD", "RUB", "CNY", "AZN", "BGN", "RON", "QAR", "AED", "IRR", "PKR",
+];
+export const MC_KRIPTO = ["BTC", "ETH", "XRP", "SOL", "BNB", "ADA", "DOGE", "AVAX", "TRX", "DOT", "LTC", "LINK"];
+/* MarketCore varlık kodu → sitenin maden kimliği; GAU zaten TL/gram */
+const MC_MADEN: Array<{ kod: string; id: string; ad: string; gram: boolean }> = [
+  { kod: "GAU", id: "altin", ad: "Altın", gram: true },
+  { kod: "XAG", id: "gumus", ad: "Gümüş", gram: false },
+  { kod: "XPT", id: "platin", ad: "Platin", gram: false },
+  { kod: "XPD", id: "paladyum", ad: "Paladyum", gram: false },
+];
+
+interface McOran { asset: string; name?: string; type?: string; rate?: number | null; changePct?: number | null; time?: number }
+
+const ARALIK: Record<PiyasaTur, number> = {
+  kurlar: 120, madenler: 120, kripto: 60, altinlar: 3600, seri: 6 * 3600,
+};
+
+export class MarketCoreSaglayici implements PiyasaSaglayici {
+  readonly yetenekler = new Set<PiyasaTur>(["kurlar", "madenler", "kripto", "seri"]);
+
+  constructor(
+    readonly kayit: SaglayiciKaydi,
+    private readonly kisici: RateLimiter,
+    private readonly fetchFn: typeof fetch = globalThis.fetch,
+  ) {}
+
+  aralikSn(tur: PiyasaTur): number { return ARALIK[tur]; }
+
+  private get taban(): string { return ayarMetin(this.kayit.ayar.adres); }
+
+  eksik(): string | null {
+    if (!this.taban) return "MarketCore API adresi girilmemiş (https://api.alanadiniz.com)";
+    if (this.kayit.sirlar.api_anahtari) return null;
+    if (this.kayit.cozulemeyen.length > 0) return "Şifreli anahtar çözülemedi; panelden yeniden girin";
+    return "MarketCore gizli anahtarı (mk_live_…) girilmemiş";
+  }
+
+  private getir<T>(yol: string, signal?: AbortSignal): Promise<T | null> {
+    return jsonGetir<T>({
+      taban: this.taban, yol, signal, fetchFn: this.fetchFn,
+      basliklar: { Authorization: `Bearer ${this.kayit.sirlar.api_anahtari}` },
+      kisici: this.kisici, kisiciAnahtari: `piyasa:${this.kayit.id}`, aralikMs: 150,
+    });
+  }
+
+  private async oranlar(quote: "TRY" | "USD", varliklar: string[], signal?: AbortSignal): Promise<McOran[]> {
+    const q = new URLSearchParams({ quote, assets: varliklar.join(",") });
+    const d = await this.getir<{ data?: McOran[] }>(`/v1/rates?${q}`, signal);
+    return Array.isArray(d?.data) ? d!.data! : [];
+  }
+
+  async kurlar(signal?: AbortSignal): Promise<KurlarVeri | null> {
+    const satirlar = (await this.oranlar("TRY", MC_DOVIZ, signal))
+      .filter((r) => (r.type ?? "fiat") === "fiat" && sayi(r.rate) !== null);
+    if (satirlar.length === 0) return null;
+    const enYeni = Math.max(...satirlar.map((r) => Number(r.time) || 0));
+    return {
+      date: enYeni > 0 ? istanbulGunu(enYeni) : null,
+      data: satirlar.map((r) => {
+        const oran = sayi(r.rate)!;
+        return {
+          code: r.asset.toUpperCase(), name: r.name ?? null,
+          forexBuying: oran, forexSelling: oran, banknoteBuying: null, banknoteSelling: null,
+          unit: 1, oneUnitTry: oran, crossRateUsd: null,
+          change: { pct: sayi(r.changePct), diff: null },
+        };
+      }),
+    };
+  }
+
+  async madenler(signal?: AbortSignal): Promise<MadenlerVeri | null> {
+    const satirlar = await this.oranlar("TRY", MC_MADEN.map((m) => m.kod), signal);
+    const usd = await this.oranlar("USD", MC_MADEN.filter((m) => !m.gram).map((m) => m.kod).concat("XAU"), signal)
+      .catch(() => [] as McOran[]);
+    const data = [];
+    for (const m of MC_MADEN) {
+      const r = satirlar.find((x) => x.asset.toUpperCase() === m.kod);
+      const oran = sayi(r?.rate);
+      if (oran === null) continue;
+      const gram = m.gram ? oran : oran / TROY_ONS_GRAM;
+      const onsKodu = m.kod === "GAU" ? "XAU" : m.kod;
+      const ons = sayi(usd.find((x) => x.asset.toUpperCase() === onsKodu)?.rate);
+      data.push({
+        id: m.id, name: r?.name ?? m.ad,
+        date: r?.time ? new Date(r.time).toISOString() : null,
+        spot: { tryPerGram: gram, tryPerKg: gram * 1000, usdPerOunce: ons, changePct: sayi(r?.changePct) },
+      });
+    }
+    return data.length ? { data } : null;
+  }
+
+  async kripto(signal?: AbortSignal): Promise<KriptoVeri | null> {
+    const [tl, usd, kur] = await Promise.all([
+      this.oranlar("TRY", MC_KRIPTO, signal),
+      this.oranlar("USD", MC_KRIPTO, signal),
+      this.oranlar("TRY", ["USD"], signal),
+    ]);
+    const data = [];
+    for (const s of MC_KRIPTO) {
+      const t = tl.find((x) => x.asset.toUpperCase() === s);
+      const u = usd.find((x) => x.asset.toUpperCase() === s);
+      const tlDeger = sayi(t?.rate);
+      if (tlDeger === null) continue;
+      data.push({
+        symbol: s, name: t?.name ?? null, try: tlDeger, usd: sayi(u?.rate),
+        changePct24h: sayi(t?.changePct),
+        lastUpdated: t?.time ? new Date(t.time).toISOString() : null,
+      });
+    }
+    if (data.length === 0) return null;
+    const usdTry = sayi(kur[0]?.rate);
+    return {
+      usdTry, usdTryDate: kur[0]?.time ? new Date(kur[0].time).toISOString() : null, data,
+    };
+  }
+
+  async seri(kod: string, gun: number, signal?: AbortSignal): Promise<TarihliNokta[] | null> {
+    const k = kod.toUpperCase();
+    if (!/^[A-Z]{3}$/.test(k)) return null;
+    const q = new URLSearchParams({
+      resolution: "1d", from: String(Date.now() - gun * 86_400_000), limit: String(Math.min(5000, gun + 10)),
+    });
+    const d = await this.getir<{ data?: Array<{ t?: number; c?: number }> }>(`/v1/candles/${k}TRY?${q}`, signal);
+    const mumlar = Array.isArray(d?.data) ? d!.data! : [];
+    const gunluk = new Map<string, number>();
+    for (const m of mumlar) {
+      const c = sayi(m.c);
+      if (!m.t || c === null || c <= 0) continue;
+      gunluk.set(istanbulGunu(m.t), c);
+    }
+    const out = [...gunluk.entries()].map(([tarih, deger]) => ({ tarih, deger }))
+      .sort((a, b) => a.tarih.localeCompare(b.tarih));
+    return out.length ? out : null;
+  }
+
+  async sina(signal?: AbortSignal): Promise<SinamaSonucu> {
+    const eksik = this.eksik();
+    if (eksik) return { ok: false, ileti: eksik };
+    try {
+      const me = await this.getir<{ data?: Record<string, unknown> }>("/v1/me", signal);
+      if (!me?.data) return { ok: false, ileti: "MarketCore /v1/me boş döndü" };
+      const d = me.data;
+      const yetki = Array.isArray(d.scopes) ? (d.scopes as unknown[]).map(String) : [];
+      const gerekli = ["quotes", "candles"];
+      const eksikYetki = yetki.length ? gerekli.filter((y) => !yetki.includes(y)) : [];
+      return {
+        ok: eksikYetki.length === 0,
+        ileti: eksikYetki.length
+          ? `Anahtarın şu yetkileri yok: ${eksikYetki.join(", ")}`
+          : "Bağlantı tamam: MarketCore anahtarı geçerli",
+        ayrinti: {
+          proje: (d.project as Record<string, unknown> | undefined)?.name ?? d.project ?? null,
+          yetkiler: yetki, limitler: d.limits ?? null, bugun: d.usage ?? null,
+        },
+      };
+    } catch (e) {
+      return { ok: false, ileti: e instanceof Error ? e.message : String(e) };
+    }
+  }
+}

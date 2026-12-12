@@ -1,0 +1,80 @@
+/* Bildirim kutusu (yama 313): panel adres eşlemesi, zaman, rozet, yanıt okuma */
+import { goreliZaman, kutuHedefi, listeyiOku, sayfaAcilabilir, rozet, tercihleriOku, turSuzgecleri } from "./bildirim-kutu";
+import type { Izinler } from "./yetki";
+import { rotaBul, yolYap } from "../prototip/rota";
+
+let gec = 0;
+let kal = 0;
+function check(ad: string, kosul: boolean, ek?: unknown) {
+  if (kosul) { gec++; console.log("  ok  ", ad); } else { kal++; console.log("  KALDI", ad, ek ?? ""); }
+}
+
+const H = "11111111-2222-4333-8444-555555555555";
+/* yama 315: rol değil izin — öntanım rollerin izinleri (kb_yetki_tohum) */
+const SUPER: Izinler = { "ayar.yonet": "hepsi", "haber.yaz": "hepsi", "haber.yayinla": "hepsi", "sikayet.yonet": "hepsi",
+  "yorum.yonet": "hepsi", "reklam.yonet": "hepsi", "ekip.yonet": "hepsi" };
+const YAZAR: Izinler = { "haber.yaz": "kendi", "yorum.yonet": "kendi", "istatistik.gor": "kendi" };
+const REKLAM: Izinler = { "reklam.yonet": "kendi" };
+const MODERATOR: Izinler = { "yorum.yonet": "hepsi", "sikayet.yonet": "hepsi", "kullanici.engelle": "hepsi", "kullanici.gor": "hepsi" };
+const s = (o: Partial<{ tur: string; panel_yol: string | null; article_id: string | null; yol: string }>) =>
+  ({ tur: "sistem", panel_yol: null, article_id: null, yol: "/hesabim?tab=bildirimler", ...o });
+
+/* panel yolu → rota; rol açamıyorsa kutuda kalır */
+check("ekip türü: onay bekleyenler", JSON.stringify(kutuHedefi(s({ tur: "haber_onay_bekliyor", panel_yol: "/onay-bekleyenler" }), SUPER))
+  === JSON.stringify({ tur: "panel", rota: { page: "pending", id: null } }));
+check("servis hatası: haber kaynağı sayfası", JSON.stringify(kutuHedefi(s({ tur: "saglayici_hata", panel_yol: "/servisler/kaynaklar/rss-1" }), SUPER))
+  === JSON.stringify({ tur: "panel", rota: { page: "sourceDetail", id: "rss-1" } }));
+check("servis hatası: diğer servis", kutuHedefi(s({ tur: "saglayici_hata", panel_yol: "/servisler/openai-1" }), SUPER).tur === "panel");
+check("reklam hesabı reklam sayfasını açar", JSON.stringify(kutuHedefi(s({ tur: "reklam_durum", panel_yol: "/reklamlar" }), REKLAM))
+  === JSON.stringify({ tur: "panel", rota: { page: "ads", id: null } }));
+check("yazar şikâyet sayfasını açamaz → kutu", kutuHedefi(s({ tur: "sikayet_yeni", panel_yol: "/sikayetler" }), YAZAR).tur === "yok");
+check("açık yönlendirme yok (//, boşluk, dış adres)",
+  kutuHedefi(s({ panel_yol: "//kotu.example" }), SUPER).tur === "yok"
+  && kutuHedefi(s({ panel_yol: "https://kotu.example/x" }), SUPER).tur === "yok"
+  && kutuHedefi(s({ panel_yol: "/x y" }), SUPER).tur === "yok");
+/* yazar türleri haberin panel sayfası */
+check("haberine yorum → haber sayfası", JSON.stringify(kutuHedefi(s({ tur: "haber_yorum", article_id: H }), YAZAR))
+  === JSON.stringify({ tur: "panel", rota: { page: "newsDetail", id: H } }));
+check("bozuk kimlik → kutu", kutuHedefi(s({ tur: "haber_karar", article_id: "x' or 1=1" }), YAZAR).tur === "yok");
+check("güvenlik → profil", JSON.stringify(kutuHedefi(s({ tur: "guvenlik" }), REKLAM))
+  === JSON.stringify({ tur: "panel", rota: { page: "profile", id: null } }));
+/* okur türleri sitede */
+check("okur türü sitedeki habere", JSON.stringify(kutuHedefi(s({ tur: "yorum_yaniti", yol: "/haber/a-b#yorum-1" }), SUPER, "https://site.ornek.com/"))
+  === JSON.stringify({ tur: "site", adres: "https://site.ornek.com/haber/a-b#yorum-1" }));
+check("site adresi yoksa ya da yol tanınmıyorsa kutu",
+  kutuHedefi(s({ tur: "yorum_yaniti", yol: "/haber/a-b" }), SUPER, null).tur === "yok"
+  && kutuHedefi(s({ tur: "yorum_yaniti", yol: "javascript:alert(1)" }), SUPER, "https://site.ornek.com").tur === "yok"
+  && kutuHedefi(s({ tur: "yorum_yaniti", yol: "/haber/a" }), SUPER, "http://site.ornek.com").tur === "yok");
+check("izin tablosu: herkes kutuyu açar", sayfaAcilabilir(YAZAR, "kutu") && sayfaAcilabilir(REKLAM, "kutu") && sayfaAcilabilir(SUPER, "kutu")
+  && sayfaAcilabilir(MODERATOR, "kutu") && !sayfaAcilabilir(REKLAM, "news") && !sayfaAcilabilir({}, "kutu"));
+check("moderatör şikâyeti açar, haberi açamaz",
+  kutuHedefi(s({ tur: "sikayet_yeni", panel_yol: "/sikayetler" }), MODERATOR).tur === "panel"
+  && kutuHedefi(s({ tur: "haber_yorum", article_id: H }), MODERATOR).tur === "yok");
+check("kutu adresi: /bildirim-kutusu ve tercihler sekmesi",
+  yolYap({ page: "kutu", id: null }) === "/bildirim-kutusu" && yolYap({ page: "kutu", id: "tercihler" }) === "/bildirim-kutusu/tercihler"
+  && JSON.stringify(rotaBul("/bildirim-kutusu/tercihler")) === JSON.stringify({ page: "kutu", id: "tercihler" }));
+/* zil: push sayfasına gitmez (kabul 4) — "notifications" rotasına giden hedef üretilmez */
+const tumTurler = ["yorum_yaniti", "yorum_begeni", "haber_yorum", "haber_begeni", "yeni_takipci", "takip_haber", "haber_karar",
+  "yorum_karar", "sistem", "guvenlik", "haber_onay_bekliyor", "sikayet_yeni", "davet_kabul", "saglayici_hata", "reklam_durum"];
+check("hiçbir bildirim push sayfasına götürmez", tumTurler.every((t) => {
+  const h = kutuHedefi(s({ tur: t, article_id: H, panel_yol: null }), SUPER, "https://site.ornek.com");
+  return !(h.tur === "panel" && h.rota.page === "notifications");
+}));
+
+/* zaman ve rozet */
+const simdi = Date.parse("2026-12-09T12:00:00Z");
+check("göreli zaman", goreliZaman("2026-12-09T11:59:40Z", simdi) === "az önce" && goreliZaman("2026-12-09T11:55:00Z", simdi) === "5 dk"
+  && goreliZaman("2026-12-09T09:00:00Z", simdi) === "3 sa" && goreliZaman("2026-12-08T10:00:00Z", simdi) === "dün"
+  && goreliZaman("2026-12-05T10:00:00Z", simdi) === "4 gün" && goreliZaman("bozuk", simdi) === "", goreliZaman("2026-12-08T10:00:00Z", simdi));
+check("rozet", rozet(0) === "" && rozet(-3) === "" && rozet(7) === "7" && rozet(99) === "99" && rozet(140) === "99+" && rozet(Number.NaN) === "");
+
+/* yanıt okuma */
+const l = listeyiOku({ satirlar: [{ id: "a", tur: "sistem" }, null, { tur: "x" }], okunmamis: "3", sonraki: "2026-12-09T00:00:00Z" });
+check("liste: bozuk satır atlanır, sayı sayıya", l.satirlar.length === 1 && l.okunmamis === 3 && l.sonraki !== null);
+check("liste: boş yanıt", listeyiOku(null).satirlar.length === 0 && listeyiOku(null).okunmamis === 0);
+const t = tercihleriOku({ turler: { b: { ad: "B", sira: 20 }, a: { ad: "A", sira: 10 }, c: { ad: "C", sira: 10 } }, sessiz_bas: 23, sessiz_bit: 8, push_acik: true });
+check("tercihler: süzgeç sırası", JSON.stringify(turSuzgecleri(t).map((x) => x.kod)) === '["a","c","b"]' && t?.sessiz_bas === 23);
+check("tercihler: bozuk yanıt", tercihleriOku({}) === null && turSuzgecleri(null).length === 0);
+
+console.log(`\nGEÇTİ: ${gec}   KALDI: ${kal}`);
+if (kal) process.exit(1);
