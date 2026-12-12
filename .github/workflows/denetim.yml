@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with: { node-version: "22", cache: npm, cache-dependency-path: package-lock.json }
       - run: npm ci
@@ -37,7 +37,7 @@ jobs:
       # Redis'li hız sınırlayıcı sınavı CI'da ATLANAMAZ (Redis yoksa iş başarısız)
       CI_REDIS_ZORUNLU: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with: { node-version: "22", cache: npm, cache-dependency-path: isciler/haber-bot/package-lock.json }
       - run: npm ci
@@ -49,7 +49,7 @@ jobs:
     timeout-minutes: 20
     defaults: { run: { working-directory: isciler/kimlik } }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with: { node-version: "22", cache: npm, cache-dependency-path: isciler/kimlik/package-lock.json }
       - run: npm ci
@@ -60,7 +60,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with: { node-version: "22" }
       - run: node --check calistir/yonetici.mjs
@@ -70,7 +70,7 @@ jobs:
     timeout-minutes: 40
     needs: [panel, bot, kimlik, yonetici]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: docker build -t kuzeybati-admin:denetim .
       # Taban imaj ve sistem paketleri: düzeltmesi olan yüksek/kritik açık varsa iş başarısız
       - uses: aquasecurity/trivy-action@0.28.0
