@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: "22", cache: npm, cache-dependency-path: package-lock.json }
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
@@ -38,7 +38,7 @@ jobs:
       CI_REDIS_ZORUNLU: "1"
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: "22", cache: npm, cache-dependency-path: isciler/haber-bot/package-lock.json }
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
@@ -50,7 +50,7 @@ jobs:
     defaults: { run: { working-directory: isciler/kimlik } }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: "22", cache: npm, cache-dependency-path: isciler/kimlik/package-lock.json }
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
@@ -61,7 +61,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: "22" }
       - run: node --check calistir/yonetici.mjs
       - run: node calistir/test-kasa-yedek.mjs
