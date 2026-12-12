@@ -1,0 +1,110 @@
+{
+  "tip": "rss",
+  "surum": 1,
+  "hizmet": "haber",
+  "baslik": "RSS / Atom akışı",
+  "aciklama": "Herhangi bir RSS 2.0, RSS 1.0 ya da Atom akışı. Yalnız yayın hakkınız olan akışları ekleyin. Öntanım: haberler onay kuyruğuna düşer. Görseller yalnız akışın kendi alan adından ve aşağıda yazılan alanlardan alınır.",
+  "ayarlar": [
+    {
+      "ad": "adres",
+      "etiket": "Akış adresi",
+      "tur": "url",
+      "yerTutucu": "Akışın adresi (https://…)",
+      "grup": "Bağlantı"
+    },
+    {
+      "ad": "aralik_sn",
+      "etiket": "Yoklama aralığı (sn)",
+      "tur": "sayi",
+      "ontanim": 300,
+      "alt": 60,
+      "ust": 86400,
+      "grup": "Çekim"
+    },
+    {
+      "ad": "en_fazla",
+      "etiket": "Turda en fazla haber",
+      "tur": "sayi",
+      "ontanim": 30,
+      "alt": 1,
+      "ust": 100,
+      "grup": "Çekim"
+    },
+    {
+      "ad": "kategori",
+      "etiket": "Sabit kategori",
+      "tur": "metin",
+      "ipucu": "Boş = akıştaki kategori (eşleştirme sayfasından eşlenir)",
+      "grup": "Yayın"
+    },
+    {
+      "ad": "sehir",
+      "etiket": "Sabit şehir",
+      "tur": "metin",
+      "ipucu": "Yerel akışlar için (ör. Kırklareli)",
+      "grup": "Yayın"
+    },
+    {
+      "ad": "medya_alanlari",
+      "etiket": "Ek görsel alanları",
+      "tur": "metin",
+      "ipucu": "Görseller başka alandaysa (CDN): virgülle, ör. img.ornekcdn.com",
+      "grup": "Görsel"
+    },
+    {
+      "ad": "yayinla",
+      "etiket": "Doğrudan yayınla",
+      "tur": "anahtar",
+      "ontanim": false,
+      "ipucu": "Kapalıysa haberler onay kuyruğuna düşer",
+      "grup": "Yayın"
+    },
+    {
+      "ad": "taslak",
+      "etiket": "Taslak olarak al",
+      "tur": "anahtar",
+      "ontanim": false,
+      "ipucu": "Açıksa yeni haberler taslak gelir: onay kuyruğuna düşmez, yayınlanmaz",
+      "grup": "Yayın"
+    }
+  ],
+  "sirlar": [
+    {
+      "ad": "kullanici",
+      "etiket": "Kullanıcı adı",
+      "istege": true,
+      "ipucu": "Yalnız parolalı akışlar için"
+    },
+    {
+      "ad": "parola",
+      "etiket": "Parola",
+      "istege": true
+    }
+  ],
+  "temel": [
+    "yayinla",
+    "aralik_sn"
+  ],
+  "adresli": true,
+  "sina": {
+    "adimlar": [
+      "Akışı indir",
+      "Biçimi çöz",
+      "Örnek haberleri oku"
+    ],
+    "zaman_asimi_sn": 30
+  },
+  "kartlar": [
+    {
+      "anahtar": "rss",
+      "sira": 30,
+      "ad": "RSS akışı",
+      "kisa": "Herhangi bir RSS ya da Atom",
+      "renk": "#F07B22",
+      "harf": "RSS"
+    }
+  ],
+  "ortak_ontanim": {
+    "video": true
+  }
+}

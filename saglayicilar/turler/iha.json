@@ -1,0 +1,55 @@
+{
+  "tip": "iha",
+  "surum": 1,
+  "hizmet": "haber",
+  "baslik": "İHA — İhlas Haber Ajansı",
+  "aciklama": "Abone RSS'i. Bot iki istek arasında en az 33 saniye bekler (İHA kuralı). Kullanıcı kodu, kullanıcı adı ve parolayı İHA abone birimi verir.",
+  "ayarlar": [
+    {
+      "ad": "adres",
+      "etiket": "Akış adresi",
+      "tur": "url",
+      "yerTutucu": "https://abonerss.iha.com.tr/xml/standartrss",
+      "ipucu": "Boş: İHA'nın öntanımlı adresi. Değişirse gizli bilgiler yeniden girilir.",
+      "grup": "Bağlantı"
+    }
+  ],
+  "sirlar": [
+    {
+      "ad": "kullanici_kodu",
+      "etiket": "Kullanıcı kodu"
+    },
+    {
+      "ad": "kullanici_adi",
+      "etiket": "Kullanıcı adı"
+    },
+    {
+      "ad": "parola",
+      "etiket": "Parola"
+    }
+  ],
+  "adresli": true,
+  "sina": {
+    "adimlar": [
+      "Akışa bağlan",
+      "Abone girişi",
+      "Örnek haberleri oku"
+    ],
+    "zaman_asimi_sn": 30
+  },
+  "kartlar": [
+    {
+      "anahtar": "iha",
+      "sira": 20,
+      "ad": "İhlas Haber Ajansı",
+      "kisa": "Abone RSS",
+      "renk": "#0B5CAD",
+      "harf": "İHA",
+      "sistemId": "iha",
+      "logo": "/assets/logos/iha-a.png"
+    }
+  ],
+  "ortak_ontanim": {
+    "video": true
+  }
+}

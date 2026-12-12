@@ -1,0 +1,157 @@
+{
+  "tip": "uyumlu",
+  "surum": 1,
+  "hizmet": "ai",
+  "baslik": "OpenAI uyumlu servis",
+  "aciklama": "OpenAI'nin sohbet API'siyle konuşan her servis: OpenRouter, DeepSeek, Mistral, Groq, Gemini, xAI, Together… Adres servisin belgesindeki taban adres (…/v1). Anahtar yalnız bu adrese gider; özel ağ adresleri kabul edilmez.",
+  "veriler": [
+    "Analiz",
+    "Çeviri"
+  ],
+  "ayarlar": [
+    {
+      "ad": "adres",
+      "etiket": "API adresi",
+      "tur": "url",
+      "yerTutucu": "https://…/v1",
+      "ipucu": "Değişirse gizli bilgiler yeniden girilir",
+      "grup": "Bağlantı"
+    },
+    {
+      "ad": "model_analiz",
+      "etiket": "Analiz modeli",
+      "tur": "model",
+      "ipucu": "Sınamadan sonra hesabındaki modeller listelenir",
+      "grup": "Model"
+    },
+    {
+      "ad": "model_ceviri",
+      "etiket": "Çeviri modeli",
+      "tur": "model",
+      "ipucu": "Boş: analiz modeli. Sınamadan sonra hesabındaki modeller listelenir",
+      "grup": "Model"
+    },
+    {
+      "ad": "json_modu",
+      "etiket": "JSON modu",
+      "tur": "anahtar",
+      "ontanim": true,
+      "ipucu": "Servis desteklemiyorsa işçi kendisi kapatıp yeniden dener",
+      "grup": "Model"
+    }
+  ],
+  "sirlar": [
+    {
+      "ad": "api_anahtari",
+      "etiket": "API anahtarı"
+    }
+  ],
+  "temel": [
+    "model_analiz",
+    "json_modu"
+  ],
+  "adresli": true,
+  "sina": {
+    "adimlar": [
+      "Adrese bağlan",
+      "Anahtarı doğrula",
+      "Modelleri oku"
+    ],
+    "zaman_asimi_sn": 30
+  },
+  "kartlar": [
+    {
+      "anahtar": "openrouter",
+      "sira": 100,
+      "ad": "OpenRouter",
+      "kisa": "Yüzlerce model, tek anahtar",
+      "renk": "#5B5FE0",
+      "harf": "OR",
+      "onayar": {
+        "adres": "https://openrouter.ai/api/v1"
+      }
+    },
+    {
+      "anahtar": "deepseek",
+      "sira": 110,
+      "ad": "DeepSeek",
+      "kisa": "Uygun fiyatlı",
+      "renk": "#4D6BFE",
+      "harf": "DS",
+      "onayar": {
+        "adres": "https://api.deepseek.com/v1"
+      }
+    },
+    {
+      "anahtar": "mistral",
+      "sira": 120,
+      "ad": "Mistral",
+      "kisa": "Avrupa merkezli",
+      "renk": "#F26419",
+      "harf": "M",
+      "onayar": {
+        "adres": "https://api.mistral.ai/v1"
+      }
+    },
+    {
+      "anahtar": "groq",
+      "sira": 130,
+      "ad": "Groq",
+      "kisa": "Çok hızlı yanıt",
+      "renk": "#E2462D",
+      "harf": "G",
+      "onayar": {
+        "adres": "https://api.groq.com/openai/v1"
+      }
+    },
+    {
+      "anahtar": "gemini",
+      "sira": 140,
+      "ad": "Google Gemini",
+      "kisa": "Uyumlu uç",
+      "renk": "#1A73E8",
+      "harf": "Ge",
+      "logo": "/assets/logos/gemini.webp",
+      "onayar": {
+        "adres": "https://generativelanguage.googleapis.com/v1beta/openai"
+      }
+    },
+    {
+      "anahtar": "xai",
+      "sira": 150,
+      "ad": "xAI",
+      "kisa": "Grok modelleri",
+      "renk": "#2A2B2F",
+      "harf": "x",
+      "onayar": {
+        "adres": "https://api.x.ai/v1"
+      }
+    },
+    {
+      "anahtar": "together",
+      "sira": 160,
+      "ad": "Together",
+      "kisa": "Açık modeller",
+      "renk": "#0F6FFF",
+      "harf": "T",
+      "onayar": {
+        "adres": "https://api.together.xyz/v1"
+      }
+    },
+    {
+      "anahtar": "uyumlu",
+      "sira": 170,
+      "ad": "Diğer uyumlu servis",
+      "kisa": "Adresini siz girin",
+      "renk": "#6B7080",
+      "harf": "+",
+      "onayar": {
+        "adres": ""
+      }
+    }
+  ],
+  "ortak_ontanim": {
+    "zaman_asimi_sn": 60,
+    "yeniden_deneme": 1
+  }
+}

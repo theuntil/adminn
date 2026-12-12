@@ -1,0 +1,94 @@
+{
+  "tip": "openai",
+  "surum": 1,
+  "hizmet": "ai",
+  "baslik": "OpenAI",
+  "aciklama": "Haber analizi ve çeviri. Anahtar tarayıcıda şifrelenir, yalnız api.openai.com'a gider. Akıl yürütme modelleri (gpt-5…, o-serisi) sıcaklık almaz; işçi bunu kendisi ayarlar.",
+  "veriler": [
+    "Analiz",
+    "Çeviri"
+  ],
+  "ayarlar": [
+    {
+      "ad": "model_analiz",
+      "etiket": "Analiz modeli",
+      "tur": "model",
+      "ipucu": "Sınamadan sonra hesabındaki modeller listelenir",
+      "grup": "Model"
+    },
+    {
+      "ad": "model_ceviri",
+      "etiket": "Çeviri modeli",
+      "tur": "model",
+      "ipucu": "Boş: analiz modeli. Sınamadan sonra hesabındaki modeller listelenir",
+      "grup": "Model"
+    },
+    {
+      "ad": "effort",
+      "etiket": "Düşünme düzeyi",
+      "tur": "secim",
+      "ontanim": "low",
+      "ipucu": "gpt-5 ve o-serisi için; düşünme çıktı olarak ücretlenir, haber için düşük yeterli",
+      "secenekler": [
+        {
+          "deger": "low",
+          "etiket": "Düşük (hızlı, ucuz)"
+        },
+        {
+          "deger": "medium",
+          "etiket": "Orta"
+        },
+        {
+          "deger": "high",
+          "etiket": "Yüksek"
+        }
+      ],
+      "grup": "Model"
+    },
+    {
+      "ad": "organizasyon",
+      "etiket": "Organizasyon",
+      "tur": "metin",
+      "ipucu": "İsteğe bağlı (org-…)",
+      "yerTutucu": "org-…",
+      "grup": "Bağlantı"
+    }
+  ],
+  "sirlar": [
+    {
+      "ad": "api_anahtari",
+      "etiket": "API anahtarı",
+      "yerTutucu": "sk-…",
+      "bicim": "^sk-[A-Za-z0-9_-]{20,250}$",
+      "bicimIletisi": "OpenAI anahtarı sk- ile başlar, boşluk içermez"
+    }
+  ],
+  "temel": [
+    "model_analiz",
+    "model_ceviri"
+  ],
+  "sina": {
+    "adimlar": [
+      "Anahtarı doğrula",
+      "Hesabın modellerini oku",
+      "Örnek istek"
+    ],
+    "zaman_asimi_sn": 30
+  },
+  "kartlar": [
+    {
+      "anahtar": "openai",
+      "sira": 80,
+      "ad": "OpenAI",
+      "kisa": "GPT modelleri",
+      "renk": "#111214",
+      "harf": "AI",
+      "sistemId": "openai",
+      "logo": "/assets/logos/openai.svg"
+    }
+  ],
+  "ortak_ontanim": {
+    "zaman_asimi_sn": 60,
+    "yeniden_deneme": 1
+  }
+}

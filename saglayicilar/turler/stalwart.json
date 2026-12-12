@@ -1,0 +1,97 @@
+{
+  "tip": "stalwart",
+  "surum": 1,
+  "hizmet": "altyapi",
+  "baslik": "Stalwart (kendi posta sunucunuz)",
+  "aciklama": "E-postanın tek kaynağı: personel hesapları (aç, parola, takma ad, kota, dondur, sil), panelde web postası ve sistem postası (doğrulama, şifre, davet, bülten, rapor) aynı sunucudan. Anahtar Stalwart'ta Admin rolündeki servis hesabının API anahtarıdır; tarayıcıda şifrelenir, yalnız bot çözer. Başka e-posta sağlayıcısı yok: sunucuya ulaşılamazsa sistem postası kuyrukta bekler ve yeniden denenir.",
+  "ayarlar": [
+    {
+      "ad": "adres",
+      "etiket": "Sunucu adresi",
+      "tur": "url",
+      "baglanti": true,
+      "zorunlu": true,
+      "yerTutucu": "https://mail.alanadiniz.com",
+      "ipucu": "Stalwart'ın web arayüzü ve API adresi (https, yol olmadan)",
+      "grup": "Bağlantı"
+    },
+    {
+      "ad": "alan_adi",
+      "etiket": "Posta alan adı",
+      "tur": "metin",
+      "baglanti": true,
+      "zorunlu": true,
+      "yerTutucu": "alanadiniz.com",
+      "ipucu": "Personel adresleri ad@bu-alan olur; küçük harf, http ve @ olmadan",
+      "grup": "Bağlantı"
+    },
+    {
+      "ad": "gonderen",
+      "etiket": "Sistem postası gönderen adresi",
+      "tur": "eposta",
+      "yerTutucu": "noreply@alanadiniz.com",
+      "ipucu": "Stalwart'taki bir hesap ya da takma ad (Ayarlar › E-posta › Gönderen adresi: listeden seçilir ya da açılır). Boşken sistem postası gönderilmez (kuyrukta bekler).",
+      "grup": "Gönderim"
+    },
+    {
+      "ad": "kota_yazar_mb",
+      "etiket": "Yeni hesap kotası (yazar)",
+      "tur": "sayi",
+      "ontanim": 2048,
+      "ipucu": "MB · 0: sınırsız. Değişince var olan hesaplar kendiliğinden değişmez; hesabın kotası Mail › Personel hesapları'ndan.",
+      "grup": "Hesap varsayılanları",
+      "alt": 0,
+      "ust": 1048576
+    },
+    {
+      "ad": "kota_editor_mb",
+      "etiket": "Yeni hesap kotası (editör ve yönetici)",
+      "tur": "sayi",
+      "ontanim": 5120,
+      "ipucu": "MB · 0: sınırsız",
+      "grup": "Hesap varsayılanları",
+      "alt": 0,
+      "ust": 1048576
+    },
+    {
+      "ad": "gonderim_siniri",
+      "etiket": "Gönderen başına saatlik posta sınırı",
+      "tur": "sayi",
+      "ontanim": 100,
+      "ipucu": "posta / saat · Ele geçirilen bir hesabın spam göndermesini önler (aşan postalar kuyrukta bekler). Sistem postası göndereni bu sınıra girmez. 0: kapalı.",
+      "grup": "Güvenlik",
+      "alt": 0,
+      "ust": 100000
+    }
+  ],
+  "sirlar": [
+    {
+      "ad": "api_anahtari",
+      "etiket": "API anahtarı",
+      "yerTutucu": "API_…",
+      "ipucu": "Stalwart › Admin rolündeki servis hesabıyla giriş › Account › Credentials › API Keys › Create (Permissions: Inherit)",
+      "bicim": "^[A-Za-z0-9_.~+/=-]{16,512}$",
+      "bicimIletisi": "Anahtar harf, rakam ve . _ ~ + / = - içerir; boşluk yok"
+    }
+  ],
+  "sina": {
+    "adimlar": [
+      "Sunucuya bağlan",
+      "Alan adını bul",
+      "Hesap ve kutu yetkisini denetle"
+    ],
+    "zaman_asimi_sn": 30
+  },
+  "kartlar": [
+    {
+      "anahtar": "stalwart",
+      "sira": 350,
+      "ad": "Stalwart",
+      "kisa": "Kendi posta sunucunuz (JMAP)",
+      "renk": "#DB2D54",
+      "harf": "S",
+      "logo": "/assets/logos/stalwart.png",
+      "sistemId": "stalwart"
+    }
+  ]
+}

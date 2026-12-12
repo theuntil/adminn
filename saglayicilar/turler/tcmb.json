@@ -1,0 +1,35 @@
+{
+  "tip": "tcmb",
+  "surum": 1,
+  "hizmet": "piyasa",
+  "baslik": "TCMB gösterge kurları",
+  "aciklama": "Anahtarsız, resmî. Yalnız döviz; günde bir yayımlanır (hafta sonu son iş gününün bülteni). Değişim yüzdesi vermez.",
+  "veriler": [
+    "Döviz"
+  ],
+  "ayarlar": [],
+  "sirlar": [],
+  "sina": {
+    "adimlar": [
+      "Günün bültenini indir",
+      "Kurları oku"
+    ],
+    "zaman_asimi_sn": 30
+  },
+  "kartlar": [
+    {
+      "anahtar": "tcmb",
+      "sira": 60,
+      "ad": "TCMB",
+      "kisa": "Anahtarsız, resmî kur",
+      "renk": "#8E1B2C",
+      "harf": "TC",
+      "sistemId": "tcmb",
+      "logo": "/assets/logos/tcmb.png"
+    }
+  ],
+  "ortak_ontanim": {
+    "zaman_asimi_sn": 15,
+    "yeniden_deneme": 1
+  }
+}
