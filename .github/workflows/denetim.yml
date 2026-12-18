@@ -1,0 +1,87 @@
+# yama 312 (denetim O-03): her gönderimde derleme ve sınavlar.
+# Sırlar GEREKMEZ: sınavlar sahte değerlerle koşar; hiçbir adım ortam değişkeni ya da anahtar istemez.
+# 32 (denetim raporu S-02, S-06): bağımlılık açığı (üretim, yüksek+), Redis'li bot sınavı (atlanırsa başarısız),
+# süreç yöneticisi ve kasa yedeği sınavı, imaj taraması (Trivy) ve SBOM. Sır taraması ve CodeQL ayrı iş akışlarında.
+name: denetim
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  panel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: package-lock.json }
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npx tsc --noEmit -p .
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+  bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults: { run: { working-directory: isciler/haber-bot } }
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: ["6399:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      TEST_REDIS_URL: redis://127.0.0.1:6399
+      # Redis'li hız sınırlayıcı sınavı CI'da ATLANAMAZ (Redis yoksa iş başarısız)
+      CI_REDIS_ZORUNLU: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: isciler/haber-bot/package-lock.json }
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npx tsc --noEmit -p .
+      - run: npm test
+  kimlik:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults: { run: { working-directory: isciler/kimlik } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: isciler/kimlik/package-lock.json }
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npx tsc --noEmit -p .
+      - run: npm test
+  yonetici:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: node --check calistir/yonetici.mjs
+      - run: node calistir/test-kasa-yedek.mjs
+  imaj:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    needs: [panel, bot, kimlik, yonetici]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t kuzeybati-admin:denetim .
+      # Taban imaj ve sistem paketleri: düzeltmesi olan yüksek/kritik açık varsa iş başarısız
+      - uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: kuzeybati-admin:denetim
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      # Yazılım malzeme listesi (SBOM): yayınlanan imajın içeriği kayıt altında
+      - uses: anchore/sbom-action@v0
+        with:
+          image: kuzeybati-admin:denetim
+          format: spdx-json
+          artifact-name: kuzeybati-admin.sbom.spdx.json

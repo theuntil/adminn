@@ -1,0 +1,56 @@
+{
+  "tip": "ipapi",
+  "surum": 1,
+  "hizmet": "guvenlik",
+  "baslik": "IP Yönetim API",
+  "aciklama": "Engelleri sunucu güvenlik duvarına ve Cloudflare'e yazar. Anahtar tarayıcıda şifrelenir, yalnız bot süreci çözer; panel bir daha görmez. Aynı sunucudaysa http://172.17.0.1:8787, değilse yalnız https. ⚠ 15 dakikada 5 hatalı anahtar API'yi bütün projelere 1 saat kilitler: yapıştırırken dikkat.",
+  "ayarlar": [
+    {
+      "ad": "adres",
+      "etiket": "API adresi",
+      "tur": "url",
+      "yerTutucu": "http://172.17.0.1:8787",
+      "baglanti": true,
+      "zorunlu": true,
+      "grup": "Bağlantı"
+    },
+    {
+      "ad": "zaman_asimi_ms",
+      "etiket": "Zaman aşımı (ms)",
+      "tur": "sayi",
+      "alt": 30000,
+      "ust": 120000,
+      "ontanim": 30000,
+      "ipucu": "En az 30 sn: API Cloudflare eşitlemesini bekleyip yanıtlıyor",
+      "grup": "Bağlantı"
+    }
+  ],
+  "sirlar": [
+    {
+      "ad": "api_anahtari",
+      "etiket": "API anahtarı (x-api-key)",
+      "yerTutucu": "64 karakterlik onaltılık",
+      "bicim": "^[0-9a-f]{64}$",
+      "bicimIletisi": "Anahtar 64 karakterlik küçük harf onaltılık olmalı (boşluk yok)"
+    }
+  ],
+  "adresli": true,
+  "sina": {
+    "adimlar": [
+      "Sunucuya bağlan",
+      "Anahtarı doğrula"
+    ],
+    "zaman_asimi_sn": 30
+  },
+  "kartlar": [
+    {
+      "anahtar": "ipapi",
+      "sira": 310,
+      "ad": "IP Yönetim API",
+      "kisa": "Sunucu güvenlik duvarı + Cloudflare",
+      "renk": "#163300",
+      "harf": "IP",
+      "sistemId": "ip-api"
+    }
+  ]
+}

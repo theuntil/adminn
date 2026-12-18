@@ -1,0 +1,347 @@
+{
+  "tip": "aa",
+  "surum": 1,
+  "hizmet": "haber",
+  "baslik": "AA — Anadolu Ajansı",
+  "aciklama": "Abone Haber API (api.aa.com.tr). Arama ve indirme aynı sunucudan yapılır; istekler arası en az 500 ms. Fotoğraflar abonelikteki boyutla indirilip kendi depomuza yazılır, AA bağlantısı okura verilmez.",
+  "ayarlar": [
+    {
+      "ad": "dil",
+      "etiket": "Dil",
+      "tur": "kodlar",
+      "ontanim": "1",
+      "ipucu": "Aboneliğindeki diller; en az biri seçili olmalı.",
+      "grup": "Filtre",
+      "secenekler": [
+        {
+          "deger": "1",
+          "etiket": "Türkçe"
+        },
+        {
+          "deger": "2",
+          "etiket": "İngilizce"
+        },
+        {
+          "deger": "3",
+          "etiket": "Arapça"
+        },
+        {
+          "deger": "4",
+          "etiket": "Boşnakça"
+        },
+        {
+          "deger": "5",
+          "etiket": "Rusça"
+        },
+        {
+          "deger": "6",
+          "etiket": "Fransızca"
+        },
+        {
+          "deger": "9",
+          "etiket": "Kürtçe (Kurmancî)"
+        },
+        {
+          "deger": "10",
+          "etiket": "Arnavutça"
+        },
+        {
+          "deger": "13",
+          "etiket": "Farsça"
+        },
+        {
+          "deger": "14",
+          "etiket": "Kürtçe (Soranî)"
+        },
+        {
+          "deger": "15",
+          "etiket": "Makedonca"
+        }
+      ]
+    },
+    {
+      "ad": "kategoriler",
+      "etiket": "Kategoriler",
+      "tur": "kodlar",
+      "ipucu": "Boş = hepsi. Yalnız seçilen kategorilerdeki haberler alınır.",
+      "grup": "Filtre",
+      "secenekler": [
+        {
+          "deger": "1",
+          "etiket": "Genel"
+        },
+        {
+          "deger": "2",
+          "etiket": "Spor"
+        },
+        {
+          "deger": "3",
+          "etiket": "Ekonomi"
+        },
+        {
+          "deger": "4",
+          "etiket": "Sağlık"
+        },
+        {
+          "deger": "5",
+          "etiket": "Bilim, Teknoloji"
+        },
+        {
+          "deger": "6",
+          "etiket": "Politika"
+        },
+        {
+          "deger": "7",
+          "etiket": "Kültür, Sanat, Yaşam"
+        }
+      ]
+    },
+    {
+      "ad": "oncelikler",
+      "etiket": "Öncelikler",
+      "tur": "kodlar",
+      "ipucu": "Boş = hepsi. Önceliğe göre süzer (Flaş en acil).",
+      "grup": "Filtre",
+      "secenekler": [
+        {
+          "deger": "1",
+          "etiket": "Flaş"
+        },
+        {
+          "deger": "2",
+          "etiket": "Önemli"
+        },
+        {
+          "deger": "3",
+          "etiket": "Acil"
+        },
+        {
+          "deger": "4",
+          "etiket": "Rutin"
+        },
+        {
+          "deger": "5",
+          "etiket": "Özel"
+        },
+        {
+          "deger": "6",
+          "etiket": "Arşiv"
+        }
+      ]
+    },
+    {
+      "ad": "paketler",
+      "etiket": "Paketler",
+      "tur": "kodlar",
+      "ipucu": "Boş = hepsi. Aboneliğindeki paketler.",
+      "grup": "Gelişmiş",
+      "secenekler": [
+        {
+          "deger": "1",
+          "etiket": "Genel"
+        },
+        {
+          "deger": "2",
+          "etiket": "Özel"
+        },
+        {
+          "deger": "3",
+          "etiket": "Yerel"
+        },
+        {
+          "deger": "5",
+          "etiket": "İnternet"
+        },
+        {
+          "deger": "7",
+          "etiket": "Şirket"
+        },
+        {
+          "deger": "11",
+          "etiket": "Mobil SMS"
+        },
+        {
+          "deger": "12",
+          "etiket": "Mobil Fotoğraf"
+        },
+        {
+          "deger": "13",
+          "etiket": "Mobil Video"
+        },
+        {
+          "deger": "14",
+          "etiket": "Mobil Web Haber"
+        },
+        {
+          "deger": "15",
+          "etiket": "Mobil Ekran"
+        },
+        {
+          "deger": "16",
+          "etiket": "Mobil Duyuru"
+        },
+        {
+          "deger": "17",
+          "etiket": "Yerel Yönetimler"
+        },
+        {
+          "deger": "19",
+          "etiket": "Energy Terminal"
+        },
+        {
+          "deger": "20",
+          "etiket": "anadoluimages.com"
+        },
+        {
+          "deger": "21",
+          "etiket": "İslam Dünyası"
+        },
+        {
+          "deger": "22",
+          "etiket": "Anadolu Türk"
+        }
+      ]
+    },
+    {
+      "ad": "son_dakika_oncelikleri",
+      "etiket": "Son dakika sayılan öncelikler",
+      "tur": "kodlar",
+      "ontanim": "1",
+      "ipucu": "Bu önceliklerdeki haber son dakika olur ve bildirim gider.",
+      "grup": "Yayın",
+      "secenekler": [
+        {
+          "deger": "1",
+          "etiket": "Flaş"
+        },
+        {
+          "deger": "2",
+          "etiket": "Önemli"
+        },
+        {
+          "deger": "3",
+          "etiket": "Acil"
+        },
+        {
+          "deger": "4",
+          "etiket": "Rutin"
+        },
+        {
+          "deger": "5",
+          "etiket": "Özel"
+        },
+        {
+          "deger": "6",
+          "etiket": "Arşiv"
+        }
+      ]
+    },
+    {
+      "ad": "aralik_sn",
+      "etiket": "Yoklama aralığı (sn)",
+      "tur": "sayi",
+      "ontanim": 60,
+      "alt": 30,
+      "ust": 3600,
+      "grup": "Çekim"
+    },
+    {
+      "ad": "ilk_pencere_dk",
+      "etiket": "İlk turda geriye bakış (dk)",
+      "tur": "sayi",
+      "ontanim": 60,
+      "alt": 5,
+      "ust": 1440,
+      "grup": "Çekim"
+    },
+    {
+      "ad": "fotograf",
+      "etiket": "Fotoğrafları al",
+      "tur": "anahtar",
+      "ontanim": true,
+      "ipucu": "Fotoğraf indirmeleri AA kotasından düşer",
+      "grup": "Medya"
+    },
+    {
+      "ad": "foto_boyutu",
+      "etiket": "Fotoğraf kalitesi",
+      "tur": "secim",
+      "ontanim": "otomatik",
+      "secenekler": [
+        {
+          "deger": "otomatik",
+          "etiket": "Otomatik",
+          "aciklama": "Abonelikte varsa orijinal"
+        },
+        {
+          "deger": "print",
+          "etiket": "Orijinal",
+          "aciklama": "Yüksek çözünürlük"
+        },
+        {
+          "deger": "web",
+          "etiket": "Düşük",
+          "aciklama": "Web boyutu"
+        }
+      ],
+      "grup": "Medya"
+    },
+    {
+      "ad": "video",
+      "etiket": "Videoları al",
+      "tur": "anahtar",
+      "ontanim": false,
+      "grup": "Medya"
+    },
+    {
+      "ad": "yayinla",
+      "etiket": "Doğrudan yayınla",
+      "tur": "anahtar",
+      "ontanim": false,
+      "ipucu": "Kapalıysa haberler editör onayına düşer. Ajans haberi düzeltir ya da iptal ederse yayındaki haber İnceleme gerekli olarak işaretlenir",
+      "grup": "Yayın"
+    },
+    {
+      "ad": "taslak",
+      "etiket": "Taslak olarak al",
+      "tur": "anahtar",
+      "ontanim": false,
+      "ipucu": "Açıksa yeni haberler taslak gelir: onay kuyruğuna düşmez, yayınlanmaz",
+      "grup": "Yayın"
+    }
+  ],
+  "sirlar": [
+    {
+      "ad": "kullanici",
+      "etiket": "API kullanıcı adı"
+    },
+    {
+      "ad": "parola",
+      "etiket": "API parolası"
+    }
+  ],
+  "temel": [
+    "yayinla",
+    "fotograf",
+    "kategoriler"
+  ],
+  "sina": {
+    "adimlar": [
+      "Abone girişi",
+      "Örnek haber araması"
+    ],
+    "zaman_asimi_sn": 30
+  },
+  "kartlar": [
+    {
+      "anahtar": "aa",
+      "sira": 10,
+      "ad": "Anadolu Ajansı",
+      "kisa": "Abone API · fotoğraf, video",
+      "renk": "#D3122B",
+      "harf": "AA",
+      "sistemId": "aa",
+      "logo": "/assets/logos/aa.png"
+    }
+  ]
+}

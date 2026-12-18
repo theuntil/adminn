@@ -1,0 +1,56 @@
+{
+  "tip": "fcm",
+  "surum": 1,
+  "hizmet": "altyapi",
+  "baslik": "Firebase Cloud Messaging",
+  "aciklama": "Android ve iOS uygulamalarına anlık bildirim. Firebase konsolu › Proje ayarları › Hizmet hesapları › Yeni özel anahtar oluştur; inen JSON dosyasını seçin (ya da içeriğini yapıştırın). Dosya tarayıcıda şifrelenir, yalnız bot çözer; jeton adresi sabittir, dosyadaki adres kullanılmaz.",
+  "ayarlar": [
+    {
+      "ad": "project_id",
+      "etiket": "Proje kimliği",
+      "tur": "metin",
+      "yerTutucu": "proje-kimligi",
+      "ipucu": "Boş: JSON dosyasından",
+      "grup": "Diğer"
+    },
+    {
+      "ad": "client_email",
+      "etiket": "Servis hesabı",
+      "tur": "metin",
+      "yerTutucu": "firebase-adminsdk-…@proje.iam.gserviceaccount.com",
+      "ipucu": "Boş: JSON dosyasından",
+      "grup": "Diğer"
+    }
+  ],
+  "sirlar": [
+    {
+      "ad": "servis_hesabi",
+      "etiket": "Servis hesabı anahtarı (JSON)",
+      "yerTutucu": "{\"type\": \"service_account\", …}",
+      "bicim": "^\\{[\\s\\S]*\"private_key\"[\\s\\S]*\\}$|^-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]+-----END [A-Z ]*PRIVATE KEY-----$",
+      "bicimIletisi": "JSON dosyasının tamamını ya da private_key değerini yapıştırın"
+    }
+  ],
+  "temel": [
+    "project_id",
+    "client_email"
+  ],
+  "sina": {
+    "adimlar": [
+      "Servis hesabını oku",
+      "Erişim jetonu al"
+    ],
+    "zaman_asimi_sn": 30
+  },
+  "kartlar": [
+    {
+      "anahtar": "fcm",
+      "sira": 330,
+      "ad": "Firebase (FCM)",
+      "kisa": "Android ve iOS bildirimleri",
+      "renk": "#FFA000",
+      "harf": "FB",
+      "sistemId": "fcm"
+    }
+  ]
+}
