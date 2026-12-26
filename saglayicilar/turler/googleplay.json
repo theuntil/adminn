@@ -1,0 +1,63 @@
+{
+  "tip": "googleplay",
+  "surum": 2,
+  "hizmet": "altyapi",
+  "baslik": "Google Play",
+  "aciklama": "Android uygulamasının yayındaki (üretim) sürümü ve son yorumların puanı Google Play Developer API'sinden, servis hesabıyla ve yalnız okuyarak alınır. Rapor kovası da verilirse Play Console'un günlük raporlarından toplam kurulum (indirme) sayısı ile mağazanın genel puanı okunur. Anahtar tarayıcıda şifrelenir, yalnız bot çözer; bot altı saatte bir tazeler ve Mobil uygulama sayfasında Platform dağılımında görünür.",
+  "ayarlar": [
+    {
+      "ad": "paket",
+      "etiket": "Paket adı ya da Google Play bağlantısı",
+      "tur": "metin",
+      "yerTutucu": "com.ornek.haber",
+      "ipucu": "play.google.com/store/apps/details?id=… adresi de olur",
+      "grup": "Bağlantı",
+      "baglanti": true,
+      "zorunlu": true
+    },
+    {
+      "ad": "rapor_kovasi",
+      "etiket": "Rapor kovası (Cloud Storage URI)",
+      "tur": "metin",
+      "yerTutucu": "gs://pubsite_prod_rev_01234567890987654321",
+      "ipucu": "İndirme sayıları için: Play Console › Raporları indir › Cloud Storage URI'sini kopyala",
+      "bicim": "^\\s*(gs://)?pubsite_prod_[A-Za-z0-9_-]{4,50}(/\\S*)?\\s*$",
+      "bicimIletisi": "Rapor kovası gs://pubsite_prod_… biçiminde olmalı (Play Console › Raporları indir)",
+      "grup": "İndirme sayıları",
+      "baglanti": true
+    }
+  ],
+  "sirlar": [
+    {
+      "ad": "servis_hesabi",
+      "etiket": "Servis hesabı anahtarı (JSON)",
+      "yerTutucu": "{\"type\": \"service_account\", …}",
+      "bicim": "^\\{[\\s\\S]*\"private_key\"[\\s\\S]*\"client_email\"[\\s\\S]*\\}$|^\\{[\\s\\S]*\"client_email\"[\\s\\S]*\"private_key\"[\\s\\S]*\\}$",
+      "bicimIletisi": "Google Cloud'dan indirilen JSON dosyasının tamamını yapıştırın"
+    }
+  ],
+  "temel": [
+    "paket"
+  ],
+  "sina": {
+    "adimlar": [
+      "Servis hesabıyla erişim jetonu al",
+      "Yayındaki sürümü oku",
+      "Son yorumların puanını oku",
+      "Kurulum raporlarını oku (kova verildiyse)"
+    ],
+    "zaman_asimi_sn": 60
+  },
+  "kartlar": [
+    {
+      "anahtar": "googleplay",
+      "sira": 391,
+      "ad": "Google Play",
+      "kisa": "Android sürümü, puan ve kurulumlar",
+      "renk": "#01875F",
+      "harf": "GP",
+      "sistemId": "googleplay",
+      "logo": "/assets/logos/android.png"
+    }
+  ]
+}

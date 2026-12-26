@@ -1,0 +1,106 @@
+{
+  "tip": "appstore",
+  "surum": 2,
+  "hizmet": "altyapi",
+  "baslik": "App Store",
+  "aciklama": "iOS uygulamasının mağazadaki güncel sürümü, puanı ve değerlendirme sayısı Apple'ın herkese açık arama hizmetinden okunur; bunun için anahtar gerekmez. App Store Connect API anahtarı da verilirse uygulamanın toplam indirme sayısı (yayınlandığından bu yana ilk indirmeler) Satış ve Eğilimler raporlarından hesaplanır. Özel anahtar tarayıcıda şifrelenir, yalnız bot çözer; bot altı saatte bir tazeler ve Mobil uygulama sayfasında Platform dağılımında görünür.",
+  "ayarlar": [
+    {
+      "ad": "uygulama",
+      "etiket": "App Store bağlantısı ya da uygulama kimliği",
+      "tur": "metin",
+      "yerTutucu": "https://apps.apple.com/tr/app/…/id1234567890",
+      "ipucu": "Mağaza sayfasının adresi ya da yalnız rakamlar (id sonrası)",
+      "grup": "Bağlantı",
+      "baglanti": true,
+      "zorunlu": true
+    },
+    {
+      "ad": "ulke",
+      "etiket": "Mağaza ülkesi",
+      "tur": "metin",
+      "yerTutucu": "tr",
+      "ipucu": "İki harf; boş: tr (puan ve sürüm bu ülkenin mağazasından)",
+      "grup": "Bağlantı",
+      "baglanti": true
+    },
+    {
+      "ad": "issuer",
+      "etiket": "Issuer ID",
+      "tur": "metin",
+      "yerTutucu": "57246542-96fe-1a63-e053-0824d011072a",
+      "ipucu": "İndirme sayıları için: Kullanıcılar ve Erişim › Entegrasyonlar › App Store Connect API",
+      "bicim": "^\\s*[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\\s*$",
+      "bicimIletisi": "Issuer ID: anahtar listesinin üstündeki 36 karakterlik kimlik (8-4-4-4-12)",
+      "grup": "İndirme sayıları",
+      "baglanti": true
+    },
+    {
+      "ad": "anahtar_kimligi",
+      "etiket": "Anahtar kimliği (Key ID)",
+      "tur": "metin",
+      "yerTutucu": "2X9R4HXF34",
+      "ipucu": "Anahtarın satırındaki 10 karakter",
+      "bicim": "^\\s*[A-Za-z0-9]{10}\\s*$",
+      "bicimIletisi": "Anahtar kimliği 10 harf ya da rakamdır (ör. 2X9R4HXF34)",
+      "grup": "İndirme sayıları",
+      "baglanti": true
+    },
+    {
+      "ad": "satici",
+      "etiket": "Satıcı numarası (Vendor number)",
+      "tur": "metin",
+      "yerTutucu": "85123456",
+      "ipucu": "Ödemeler ve Mali Raporlar sayfasının sol üstü",
+      "bicim": "^\\s*[0-9]{5,12}\\s*$",
+      "bicimIletisi": "Satıcı numarası yalnız rakamdır (ör. 85123456)",
+      "grup": "İndirme sayıları",
+      "baglanti": true
+    }
+  ],
+  "sirlar": [
+    {
+      "ad": "ozel_anahtar",
+      "etiket": "Özel anahtar (.p8)",
+      "yerTutucu": "AuthKey_….p8 dosyasının içeriği",
+      "ipucu": "AuthKey_….p8 dosyasının tamamı",
+      "bicim": "^\\s*(-{5}BEGIN PRIVATE KEY-{5})?[\\sA-Za-z0-9+/=]{100,}(-{5}END PRIVATE KEY-{5})?\\s*$",
+      "bicimIletisi": "AuthKey_….p8 dosyasını bir metin düzenleyiciyle açıp tamamını yapıştırın",
+      "istege": true
+    }
+  ],
+  "temel": [
+    "uygulama"
+  ],
+  "sina": {
+    "adimlar": [
+      "Uygulamayı mağazada bul",
+      "Sürüm ve puanı oku",
+      "İndirme sayılarını oku (anahtar verildiyse)"
+    ],
+    "zaman_asimi_sn": 60
+  },
+  "kartlar": [
+    {
+      "anahtar": "appstore",
+      "sira": 390,
+      "ad": "App Store",
+      "kisa": "iOS sürümü, puan ve indirmeler",
+      "renk": "#0D96F6",
+      "harf": "AS",
+      "sistemId": "appstore",
+      "logo": "/assets/logos/appstore.webp"
+    }
+  ],
+  "birlikte": [
+    {
+      "alanlar": [
+        "issuer",
+        "anahtar_kimligi",
+        "satici",
+        "ozel_anahtar"
+      ],
+      "ileti": "İndirme sayıları için Issuer ID, anahtar kimliği, satıcı numarası ve özel anahtar birlikte gerekli (hiçbiri girilmezse yalnız sürüm ve puan okunur)"
+    }
+  ]
+}

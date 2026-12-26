@@ -1,0 +1,177 @@
+{
+  "aciklama": "Türler arası ortak ayar şablonları (Faz 6 · denetim 6.4.1). uret.mjs bunları hizmete göre manifestlere ekler; manifestte aynı adlı alan varsa manifestinki geçerli. Bir türde istenmeyen alan manifestin 'ortak_disi' listesine, farklı öntanım 'ortak_ontanim' nesnesine yazılır. Burada olan her alan işçide ya da veritabanında gerçekten uygulanır. 36: uyarı eşiği ve kanalı merkezi bildirim tercihlerinde; 64: kaynak başına fotoğraf ve video kalitesi (gorsel_kalite, video_kalite). 68: tek yer servisin sayfası — genel ayar seçeneği yok, öntanım Orta (yama 348).",
+  "sablonlar": {
+    "calisma": {
+      "hizmetler": [
+        "piyasa",
+        "ai"
+      ],
+      "ayarlar": [
+        {
+          "ad": "zaman_asimi_sn",
+          "etiket": "Yanıt bekleme süresi (sn)",
+          "tur": "sayi",
+          "ontanim": 20,
+          "alt": 5,
+          "ust": 300,
+          "grup": "Çalışma",
+          "ipucu": "Sağlayıcı bu sürede yanıt vermezse istek kesilir ve hata sayılır."
+        },
+        {
+          "ad": "yeniden_deneme",
+          "etiket": "Geçici hatada yeniden deneme",
+          "tur": "sayi",
+          "ontanim": 2,
+          "alt": 0,
+          "ust": 5,
+          "grup": "Çalışma",
+          "ipucu": "Zaman aşımı, 5xx ya da 429 gibi geçici hatada aynı istek kaç kez daha denensin. Beklemeler 2, 4, 8 sn."
+        }
+      ]
+    },
+    "yedek": {
+      "hizmetler": [
+        "piyasa",
+        "ai",
+        "mail"
+      ],
+      "ayarlar": [
+        {
+          "ad": "birincile_don",
+          "etiket": "Birincil düzelince ona dön",
+          "tur": "anahtar",
+          "ontanim": true,
+          "grup": "Çalışma",
+          "ipucu": "Kapalıysa yedeğe geçildikten sonra, yedek hata verene dek onunla devam edilir."
+        }
+      ]
+    },
+    "kota": {
+      "hizmetler": [
+        "haber",
+        "piyasa",
+        "ai",
+        "mail"
+      ],
+      "ayarlar": [
+        {
+          "ad": "gunluk_istek_tavani",
+          "etiket": "Günlük istek tavanı",
+          "tur": "sayi",
+          "ontanim": 0,
+          "alt": 0,
+          "ust": 1000000,
+          "oneri": 1000,
+          "grup": "Gelişmiş",
+          "ipucu": "0 = sınırsız. Tavan dolunca istek gönderilmez, sağlayıcı kota hatası gösterir; gece yarısı (Türkiye saati) yeniden başlar."
+        }
+      ]
+    },
+    "haber": {
+      "hizmetler": [
+        "haber"
+      ],
+      "ayarlar": [
+        {
+          "ad": "en_fazla",
+          "etiket": "Turda en fazla haber",
+          "tur": "sayi",
+          "ontanim": 50,
+          "alt": 1,
+          "ust": 200,
+          "grup": "Çekim",
+          "ipucu": "Tek turda alınacak en çok haber (en yeniler önce)."
+        },
+        {
+          "ad": "ilk_pencere_dk",
+          "etiket": "İlk turda geriye bakış (dk)",
+          "tur": "sayi",
+          "ontanim": 60,
+          "alt": 5,
+          "ust": 1440,
+          "grup": "Çekim",
+          "ipucu": "Kaynak ilk kez çalışırken bundan eski haberler alınmaz."
+        },
+        {
+          "ad": "dahil_kelimeler",
+          "etiket": "Yalnız bu kelimeleri içerenler",
+          "tur": "liste",
+          "grup": "Filtre",
+          "ipucu": "Virgülle ayırın; boşsa hepsi alınır. Başlıkta ve metinde aranır (büyük-küçük harf fark etmez)."
+        },
+        {
+          "ad": "haric_kelimeler",
+          "etiket": "Bu kelimeleri içerenleri alma",
+          "tur": "liste",
+          "grup": "Filtre",
+          "ipucu": "Virgülle ayırın. Başlıkta ve metinde aranır."
+        },
+        {
+          "ad": "fotograf",
+          "etiket": "Fotoğrafları al",
+          "tur": "anahtar",
+          "ontanim": true,
+          "grup": "Medya"
+        },
+        {
+          "ad": "telif_alt_metin",
+          "etiket": "Telif satırını alt metne ekle",
+          "tur": "anahtar",
+          "ontanim": true,
+          "grup": "Medya",
+          "ipucu": "Görselin alt metnine kaynağın adı (\"Foto: …\") eklenir."
+        },
+        {
+          "ad": "video",
+          "etiket": "Videoları al",
+          "tur": "anahtar",
+          "ontanim": false,
+          "grup": "Medya",
+          "ipucu": "Kota ve disk etkisi nedeniyle kapalı başlar."
+        },
+        {
+          "ad": "gorsel_kalite",
+          "etiket": "Fotoğraf kalitesi",
+          "tur": "secim",
+          "ontanim": "orta",
+          "grup": "Medya",
+          "secenekler": [
+            {
+              "deger": "dusuk",
+              "etiket": "Düşük"
+            },
+            {
+              "deger": "orta",
+              "etiket": "Orta"
+            },
+            {
+              "deger": "orijinal",
+              "etiket": "Orijinal"
+            }
+          ]
+        },
+        {
+          "ad": "video_kalite",
+          "etiket": "Video kalitesi",
+          "tur": "secim",
+          "ontanim": "orta",
+          "grup": "Medya",
+          "secenekler": [
+            {
+              "deger": "dusuk",
+              "etiket": "Düşük"
+            },
+            {
+              "deger": "orta",
+              "etiket": "Orta"
+            },
+            {
+              "deger": "orijinal",
+              "etiket": "Orijinal"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

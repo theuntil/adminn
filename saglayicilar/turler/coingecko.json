@@ -1,0 +1,61 @@
+{
+  "tip": "coingecko",
+  "surum": 1,
+  "hizmet": "piyasa",
+  "baslik": "CoinGecko",
+  "aciklama": "Kripto paralar (TL ve dolar). Anahtarsız da çalışır; demo anahtarıyla sınır yükselir.",
+  "veriler": [
+    "Kripto"
+  ],
+  "ayarlar": [
+    {
+      "ad": "plan",
+      "etiket": "Plan",
+      "tur": "secim",
+      "ontanim": "demo",
+      "secenekler": [
+        {
+          "deger": "demo",
+          "etiket": "Demo / ücretsiz"
+        },
+        {
+          "deger": "pro",
+          "etiket": "Pro"
+        }
+      ],
+      "grup": "Bağlantı"
+    }
+  ],
+  "sirlar": [
+    {
+      "ad": "api_anahtari",
+      "etiket": "API anahtarı",
+      "istege": true
+    }
+  ],
+  "temel": [
+    "plan"
+  ],
+  "sina": {
+    "adimlar": [
+      "Sunucuya bağlan",
+      "Örnek fiyat oku"
+    ],
+    "zaman_asimi_sn": 30
+  },
+  "kartlar": [
+    {
+      "anahtar": "coingecko",
+      "sira": 70,
+      "ad": "CoinGecko",
+      "kisa": "Kripto paralar",
+      "renk": "#5FA62F",
+      "harf": "CG",
+      "sistemId": "coingecko"
+    }
+  ],
+  "ortak_ontanim": {
+    "zaman_asimi_sn": 15,
+    "yeniden_deneme": 1
+  }
+}

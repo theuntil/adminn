@@ -1,0 +1,26 @@
+node_modules/
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+
+# ┌─ SIRLAR DEPOYA GİRMESİN ⚠️ ─────────────────────────────────┐
+# │ Bu dosya YOKTU. Bugün `.env.local` yalnızca herkese açık    │
+# │ değerler taşıyor (Supabase URL, anon anahtar, CDN tabanı),  │
+# │ ama compose dosyası bu servise `S3_SECRET_ACCESS_KEY` ve    │
+# │ `MAIL_API_KEY` de veriyor. O değerler bir kez yerel env'e   │
+# │ yazıldığında depoya da gitmiş olurdu ve git geçmişinden sır │
+# │ silmek neredeyse imkânsız.                                   │
+# │ (`.dockerignore` zaten `.env.*` hariç tutuyor, yani imajlar │
+# │  temizdi — açık yalnızca depo tarafındaydı.)                 │
+# └──────────────────────────────────────────────────────────────┘
+.env
+.env.local
+.env.*.local
+.env.production
+
+*.log
+.DS_Store
+coverage/
+.vercel

@@ -1,0 +1,24 @@
+# Derleme bağlamına GİRMEYECEKLER.
+# Bunlar kopyalanırsa hem yavaş hem de gereksiz disk kullanımı.
+node_modules
+.next
+dist
+**/node_modules
+**/dist
+.git
+.github
+# Gizli bilgiler imaja girmez (yama 276 · D7): .env'in bütün türevleri
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.log
+loglar
+*.tar.gz
+*.tsbuildinfo
+.vscode
+.idea
+coverage
+.DS_Store

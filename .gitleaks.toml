@@ -1,0 +1,19 @@
+# 32 (denetim raporu S-06): gitleaks yapılandırması — öntanımlı kurallar + bilinen sahte değerler.
+# Gerçek bir anahtar bu listelerle ASLA susturulmaz: yalnız sınav dosyalarının sahte değerleri ve belgedeki boş yer tutucular.
+title = "kuzeybati-admin gitleaks"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "sınav dosyalarındaki sahte anahtarlar; herkese açık anon JWT"
+paths = [
+  '''(^|/)src/lib/test-[^/]+\.ts$''',
+  '''(^|/)isciler/[^/]+/src/(.+/)?test-[^/]+\.(ts|mts)$''',
+]
+regexes = [
+  # test:uctanuca betiğindeki sahte servis anahtarı (imzası "test")
+  '''eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.test\.test''',
+  # rolü "anon" olan JWT tasarım gereği herkese açık (service_role DEĞİL)
+  '''eyJ[\w-]+\.eyJ[\w-]*cm9sZSI6ImFub24i[\w-]*\.[\w-]+''',
+]

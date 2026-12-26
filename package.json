@@ -1,0 +1,51 @@
+{
+  "name": "kuzeybati-admin",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build --webpack",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "saglayici": "node saglayicilar/uret.mjs",
+    "test": "node saglayicilar/uret.mjs --denetle && tsx src/lib/test-saglayici-tur.ts && tsx src/lib/test-onek-yetki.ts && tsx src/lib/test-kisi.ts && tsx src/lib/test-sehir.ts && tsx src/lib/test-bulten-istatistik.ts && tsx src/lib/test-bulten-ayar.ts && tsx src/lib/test-dosya-birak.ts && tsx src/lib/test-ceviri-onizleme.ts && tsx src/lib/test-haber-suzgec.ts && tsx src/lib/test-gorsel-ayar.ts && tsx src/lib/test-web-tanitimi.ts && tsx src/lib/test-panel-simge.ts && tsx src/lib/test-kasa.ts && tsx src/lib/test-pano.ts && tsx src/lib/test-sistem.ts && tsx src/lib/test-kurulum-kodu.ts && tsx src/lib/test-posta-sifre.ts && tsx src/lib/test-posta-yonetim.ts && tsx src/lib/test-posta-dns.ts && tsx src/lib/test-posta-kutu.ts && tsx src/lib/test-posta-gorunum.ts && tsx src/lib/test-surum-uyumu.ts && tsx src/lib/test-ajans.ts && tsx src/lib/test-yorum-detay.ts && tsx src/lib/test-haber-icgoru.ts && tsx src/lib/test-kayitlar.ts && tsx src/lib/test-yetki.ts && tsx src/lib/test-ekip.ts && tsx src/lib/test-sifre-gucu.ts && tsx src/lib/test-csp.ts && tsx src/lib/test-ayar312.ts && tsx src/lib/test-bildirim-kutu.ts && tsx src/lib/test-bildirim-tur.ts && tsx src/lib/test-servis-kartlari.ts && tsx src/lib/test-dil-yonetimi.ts && tsx src/lib/test-kurulum-sihirbazi.ts && tsx src/lib/test-marka-renk.ts && tsx src/lib/test-yukleme.ts && tsx src/lib/test-konum.ts && tsx src/lib/test-eposta-ozet.ts && tsx src/lib/test-davet-akisi.ts && tsx src/lib/test-posta-liste.ts && tsx src/lib/test-bot-ayarlari.ts && tsx src/lib/test-piyasa-gosterim.ts && tsx src/lib/test-ip-izni.ts && tsx src/lib/test-guvenlik-durumu.ts && tsx src/lib/test-govde.ts && tsx src/lib/test-ip-kova.ts && tsx src/lib/test-haber-surum.ts && tsx src/lib/test-haber-karar.ts && tsx src/lib/test-giris.ts && node calistir/test-kasa-yedek.mjs && tsx src/lib/test-ai-gorev.ts && tsx src/lib/test-hizmet-ayar.ts && tsx src/lib/test-medya-adres.ts && tsx src/lib/test-ai-durum.ts && tsx src/lib/test-posta-onizleme.ts && tsx src/lib/test-gomu.ts && tsx src/lib/test-ig-ayristir.ts && tsx src/lib/test-veri-adresi.ts && tsx src/lib/test-magaza.ts && tsx src/lib/test-dc-oznitelik.ts && tsx src/lib/test-haber-ceviri.ts && tsx src/lib/test-bekleyen-degisiklik.ts && tsx src/lib/test-kunye.ts && tsx src/lib/test-haber-govde.ts && tsx src/lib/test-panel-renk.ts && tsx src/lib/test-haber-yorumlari.ts && tsx src/lib/test-metin-farki.ts && tsx src/lib/test-kapak-yukle.ts && tsx src/lib/test-gorsel-dosya.ts && tsx src/lib/test-cihaz.ts && tsx src/lib/test-yukleme-durumu.ts && tsx src/lib/test-erisim.ts && tsx src/lib/test-ai-yonetim.ts && tsx src/lib/test-haber-onem.ts"
+  },
+  "dependencies": {
+    "@hugeicons/core-free-icons": "4.3.0",
+    "@hugeicons/react": "^1.1.10",
+    "@supabase/ssr": "^0.7.0",
+    "@supabase/supabase-js": "^2.112.3",
+    "@tiptap/core": "3.35.3",
+    "@tiptap/extension-heading": "3.35.3",
+    "@tiptap/extension-list": "3.35.3",
+    "@tiptap/extensions": "3.35.3",
+    "@tiptap/pm": "3.35.3",
+    "@tiptap/react": "3.35.3",
+    "@tiptap/starter-kit": "3.35.3",
+    "@tiptap/suggestion": "3.35.3",
+    "clsx": "^2.1.1",
+    "next": "^16.5.3",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "tailwind-merge": "^3.7.1"
+  },
+  "devDependencies": {
+    "@next/eslint-plugin-next": "^16.5.3",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "typescript": "^5.7.0",
+    "typescript-eslint": "^8.69.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "description": "Kuzeybatı Haber — yönetim paneli (ayrı servis)",
+  "overrides": {
+    "postcss": "8.5.34"
+  }
+}
