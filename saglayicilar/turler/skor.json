@@ -1,0 +1,43 @@
+{
+  "tip": "skor",
+  "surum": 1,
+  "hizmet": "icerik",
+  "baslik": "Skor API",
+  "aciklama": "Skorlar sayfası ve ana sayfa skor kartı (Trendyol Süper Lig, TFF verisi). Anahtar tarayıcıda şifrelenir, yalnız bot çözer; site onu yönetim konteynerinden (iç ağ) alır ve okura göndermez.",
+  "ayarlar": [
+    {
+      "ad": "adres",
+      "etiket": "API adresi",
+      "tur": "url",
+      "yerTutucu": "https://skor.rovand.cloud",
+      "ipucu": "Boş: öntanımlı adres",
+      "grup": "Bağlantı"
+    }
+  ],
+  "sirlar": [
+    {
+      "ad": "api_anahtari",
+      "etiket": "API anahtarı",
+      "bicim": "^\\S{8,400}$",
+      "bicimIletisi": "Boşluk olmadan yapıştırın"
+    }
+  ],
+  "sina": {
+    "adimlar": [
+      "Sunucuya bağlan",
+      "Örnek veri oku"
+    ],
+    "zaman_asimi_sn": 30
+  },
+  "kartlar": [
+    {
+      "anahtar": "skor",
+      "sira": 370,
+      "ad": "Skor API",
+      "kisa": "Süper Lig skorları ve puan durumu",
+      "renk": "#12A594",
+      "harf": "SK",
+      "sistemId": "skor"
+    }
+  ]
+}
