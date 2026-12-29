@@ -1,0 +1,43 @@
+{
+  "tip": "eczane",
+  "surum": 1,
+  "hizmet": "icerik",
+  "baslik": "Nöbetçi eczane API",
+  "aciklama": "Nöbetçi eczaneler sayfası (il ve ilçe). Anahtar tarayıcıda şifrelenir, yalnız bot çözer; site onu yönetim konteynerinden (iç ağ) alır ve okura göndermez.",
+  "ayarlar": [
+    {
+      "ad": "adres",
+      "etiket": "API adresi",
+      "tur": "url",
+      "yerTutucu": "https://api.nobetecza.com",
+      "ipucu": "Boş: öntanımlı adres",
+      "grup": "Bağlantı"
+    }
+  ],
+  "sirlar": [
+    {
+      "ad": "api_anahtari",
+      "etiket": "API anahtarı",
+      "bicim": "^\\S{8,400}$",
+      "bicimIletisi": "Boşluk olmadan yapıştırın"
+    }
+  ],
+  "sina": {
+    "adimlar": [
+      "Sunucuya bağlan",
+      "Örnek veri oku"
+    ],
+    "zaman_asimi_sn": 30
+  },
+  "kartlar": [
+    {
+      "anahtar": "eczane",
+      "sira": 380,
+      "ad": "NöbetEcza",
+      "kisa": "İl ve ilçeye göre nöbetçi eczane",
+      "renk": "#E5484D",
+      "harf": "NE",
+      "sistemId": "eczane"
+    }
+  ]
+}

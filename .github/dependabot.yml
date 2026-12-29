@@ -1,0 +1,35 @@
+# 32 (denetim raporu S-06, M-05): bağımlılıklar haftalık, gruplanmış güncelleme önerisi.
+# Next ile eslint eklentisi, Node tür paketi ile çalışma zamanı (22) birlikte ilerlesin diye gruplar.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    schedule: { interval: weekly }
+    groups:
+      next: { patterns: ["next", "@next/*", "eslint-config-next"] }
+      diger: { patterns: ["*"], exclude-patterns: ["next", "@next/*", "eslint-config-next"], update-types: ["minor", "patch"] }
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: npm
+    directory: "/isciler/haber-bot"
+    schedule: { interval: weekly }
+    groups:
+      bot: { patterns: ["*"], update-types: ["minor", "patch"] }
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: npm
+    directory: "/isciler/kimlik"
+    schedule: { interval: weekly }
+    groups:
+      kimlik: { patterns: ["*"], update-types: ["minor", "patch"] }
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: docker
+    directory: "/"
+    schedule: { interval: weekly }
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule: { interval: weekly }
